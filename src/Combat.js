@@ -319,6 +319,12 @@ export class Combat {
         g.fx.burst(hitPt, 0xffd9a0, 5, 2);
       } else if (m.rebound) att.startRebound();
     }
+    // empurrão do golpe: direção atacante→alvo (ragdoll na morte, tranco leve em vida)
+    const kx = t.pos.x - att.pos.x, kz = t.pos.z - att.pos.z, kl = Math.hypot(kx, kz) || 1;
+    t.hitDir = [kx / kl, kz / kl];
+    t.flinchT = 1; t.flinchK = Math.min(1, 0.35 + pd / 90);
+    const kick = 1.6 + 3 * Math.min(1, pd / 110);
+    t.lastHit = new THREE.Vector3(kx / kl * kick, 0.8 + kick * 0.25, kz / kl * kick);
     if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); g.onKill?.(t, att); return 'kill'; }
     if (t.poise <= 0) {
       t.poise = t.maxPoise;
@@ -403,7 +409,7 @@ export class Combat {
       if (e.cfg.brittle) { g.fx.burst(hitPt, 0xd8cfb4, 26, 4); g.sfx.play('bone'); }
       else { this.bleed(ch, e, hitPt, 1, false); stainRig(ch.rig, 0.06, 0.3); g.fx.decal(e.pos.x, e.pos.z, 1.1); g.sfx.play('hitHeavy'); }
       g.shake(0.25);
-      if (e.hp <= 0) { e.die(); g.sfx.play('death'); g.onKill?.(e, ch); }
+      if (e.hp <= 0) { const fx = Math.sin(ch.facing), fz = Math.cos(ch.facing); e.lastHit = new THREE.Vector3(fx * 1.5, 0.6, fz * 1.5); e.die(); g.sfx.play('death'); g.onKill?.(e, ch); }
     } else if (type === 'slamImpact' || type === 'stomp') {
       const sh = ev?.shock || ch.cfg.shock, big = !!sh;
       g.shake(big ? 0.4 : 0.22); g.sfx.play('slam');

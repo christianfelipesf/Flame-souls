@@ -39,14 +39,18 @@ export class InputManager {
         if (!['Space', 'ShiftLeft', 'ShiftRight', 'KeyL'].some((k) => this.keys.has(k))) this._dashUp();
       }
     });
-    addEventListener('blur', () => { this.keys.clear(); this.dashHeld = false; });
+    addEventListener('blur', () => this.releaseAll());
   }
 
   _bindMouse() {
     const c = this.canvas;
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    c.addEventListener('mousedown', (e) => {
-      if (document.pointerLockElement !== c) { if (this.allowLock) c.requestPointerLock?.(); return; }
+    // escuta no documento: a camada de toque (#touchzone) fica por cima do canvas
+    addEventListener('mousedown', (e) => {
+      if (document.pointerLockElement !== c) {
+        if (this.allowLock && (e.target === c || e.target.id === 'touchzone')) this.lock();
+        return;
+      }
       if (e.button === 0) this.push('light');
       else if (e.button === 2) this.push('heavy');
       else if (e.button === 1) this.push('lock');
@@ -120,6 +124,17 @@ export class InputManager {
     // setas giram a câmera
     this.lookX += ((k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0)) * 9;
     this.lookY += ((k.has('ArrowDown') ? 1 : 0) - (k.has('ArrowUp') ? 1 : 0)) * 6;
+  }
+  // pede o pointer lock; o Chrome recusa logo depois de sair com Esc (devolve promessa rejeitada)
+  lock() {
+    try { const r = this.canvas.requestPointerLock?.(); r?.catch?.(() => this.onLockFail?.()); } catch { this.onLockFail?.(); }
+  }
+  // solta tudo (aba trocada, janela perdeu o foco): nada fica "preso" apertado
+  releaseAll() {
+    this.keys.clear(); this.dashHeld = false; this.dashFrames = 0; this.events.clear();
+    this.touch.x = this.touch.y = 0; this.touch.block = this.touch.dash = false; this.lookX = this.lookY = 0;
+    document.getElementById('stick')?.classList.remove('on');
+    for (const el of document.querySelectorAll('.down')) el.classList.remove('down');
   }
   consumeLook() { const r = [this.lookX, this.lookY]; this.lookX = this.lookY = 0; return r; }
 }

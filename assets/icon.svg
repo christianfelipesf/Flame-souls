@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="62%" r="70%">
+      <stop offset="0" stop-color="#3a1a0c"/><stop offset=".55" stop-color="#160c08"/><stop offset="1" stop-color="#070504"/>
+    </radialGradient>
+    <linearGradient id="fl" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe7a8"/><stop offset=".35" stop-color="#ff9a2e"/><stop offset=".75" stop-color="#c23b12"/><stop offset="1" stop-color="#6b1606" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bl" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8d8780"/><stop offset=".5" stop-color="#d9d2c6"/><stop offset="1" stop-color="#6d6760"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <ellipse cx="256" cy="400" rx="150" ry="34" fill="#ff7a1e" opacity=".22"/>
+  <path d="M256 70c26 70 104 112 104 206 0 70-46 120-104 120s-104-50-104-120c0-58 34-86 50-132 10 34 26 52 40 56-6-52 0-92 14-130z" fill="url(#fl)"/>
+  <path d="M256 188c14 40 56 64 56 120 0 38-25 62-56 62s-56-24-56-62c0-34 20-50 28-74 6 18 14 28 22 30-3-28 0-50 6-76z" fill="#ffd27a" opacity=".85"/>
+  <path d="M256 112l15 34-3 238h-24l-3-238z" fill="url(#bl)"/><path d="M255 150h2v228h-2z" fill="#f4eee4" opacity=".6"/>
+  <rect x="196" y="384" width="120" height="16" rx="4" fill="#4a3424"/>
+  <rect x="248" y="400" width="16" height="54" fill="#2e2118"/>
+  <circle cx="256" cy="462" r="12" fill="#6b4a2c"/>
+</svg>

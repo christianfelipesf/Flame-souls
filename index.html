@@ -4,6 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Flame Souls — protótipo de combate</title>
+<meta name="description" content="Protótipo de combate corpo a corpo em 3D no navegador: aparar, riposte, backstab e chefes num castelo abandonado no alto da montanha.">
+<meta name="theme-color" content="#160c08">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flame Souls">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="canonical" href="https://christianfelipesf.github.io/Flame-souls/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Flame Souls">
+<meta property="og:title" content="Flame Souls — protótipo de combate">
+<meta property="og:description" content="Protótipo de combate corpo a corpo em 3D no navegador: aparar, riposte, backstab e chefes num castelo abandonado no alto da montanha.">
+<meta property="og:url" content="https://christianfelipesf.github.io/Flame-souls/">
+<meta property="og:image" content="https://christianfelipesf.github.io/Flame-souls/assets/icon-512.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Flame Souls — protótipo de combate">
+<meta name="twitter:description" content="Protótipo de combate corpo a corpo em 3D no navegador: aparar, riposte, backstab e chefes num castelo abandonado no alto da montanha.">
+<meta name="twitter:image" content="https://christianfelipesf.github.io/Flame-souls/assets/icon-512.png">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #d8cfbf;
@@ -44,6 +68,10 @@
   /* início */
   #start { position: fixed; inset: 0; background: rgba(8,7,6,.86); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 10; cursor: pointer; transition: opacity .5s; }
   #start.hidden { opacity: 0; pointer-events: none; }
+  #pause { position: fixed; inset: 0; background: rgba(8,7,6,.62); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 11; cursor: pointer; }
+  #pause.hidden { display: none; }
+  #pause h2 { font-weight: normal; letter-spacing: 6px; margin: 0 0 10px; font-size: clamp(22px, 4.5vw, 38px); color: #e0d2b4; }
+  #pause p { margin: 0; font-size: 16px; letter-spacing: 2px; color: #e8d9b0; animation: pulse 1.6s infinite; }
   #start h1 { font-weight: normal; letter-spacing: 8px; margin: 0 0 6px; font-size: clamp(28px, 6vw, 52px); color: #e0d2b4; }
   #start p { margin: 4px; font-size: 14px; color: #a99f8e; }
   #start table { margin: 18px auto; font-size: 13px; border-collapse: collapse; color: #c8bfae; }
@@ -103,6 +131,7 @@
   <button class="btn" id="bTwo">2 Mãos</button>
 </div>
 
+<div id="pause" class="hidden"><h2>PAUSADO</h2><p id="pauseTxt">clique para continuar</p></div>
 <div id="start">
   <h1>FLAME SOULS</h1>
   <p>castelo abandonado no alto da montanha</p>

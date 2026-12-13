@@ -49,6 +49,20 @@ Os inimigos desviam do fogo.
 - **Sangramento**: um corte faz você (e inimigos de carne) sangrar por alguns segundos: pinga e deixa
   rastro no chão enquanto anda, depois para sozinho.
 
+## Ragdoll e reação aos golpes
+
+- **Ragdoll na morte**: o corpo vira 15 partículas ligadas por hastes (Verlet, sem biblioteca): tronco
+  travado como uma caixa, joelhos e cotovelos que não dobram até fechar. Cai com o empurrão do golpe
+  (golpes pesados jogam mais longe), colide com o chão e as paredes, e depois de parado "dorme" (custo zero).
+  Riposte e backstab tocam a animação de execução e então o corpo desaba.
+- **Tranco procedural**: em vida, cada golpe faz o tronco e a cabeça cederem na direção do impacto e voltarem
+  com mola, por cima da animação.
+
+## Pausa
+
+- Trocar de aba, clicar fora da janela ou apertar Esc pausa o jogo (tela "PAUSADO"); um clique (ou toque no
+  celular) volta. Teclas e botões de toque são soltos ao pausar, para nada ficar "preso".
+
 ## Desempenho (celular)
 
 - **Resolução dinâmica**: se os quadros ficam lentos, a resolução interna baixa; se sobra, sobe de volta.
@@ -63,6 +77,9 @@ Os inimigos desviam do fogo.
 
 O projeto é 100% estático (sem build). Em **Settings → Pages**, escolha *Deploy from a branch*,
 branch `main`, pasta `/ (root)`. O arquivo `.nojekyll` evita processamento pelo Jekyll.
+
+O site tem ícone próprio (`assets/icon.svg` + PNGs), tags de descrição e de compartilhamento (Open Graph/Twitter)
+e um `manifest.webmanifest`: no celular dá para "Adicionar à tela inicial" e abrir em tela cheia.
 
 ## Rodar localmente
 
@@ -168,6 +185,7 @@ src/Player.js     input → ações, buffer, lock-on, riposte
 src/World.js      castelo, colisores (caixas/cilindros), montanha e céu
 src/Foe.js        base da IA: percepção, perseguição, volta para casa
 src/Enemy.js      chefe, esqueleto espadachim, arqueiro e gigante
+src/Ragdoll.js    ragdoll Verlet da morte
 src/Combat.js     colisão da arma, flechas, ondas de choque, sangue e resolução de golpes
 src/Music.js      trilha sonora dinâmica
 src/InputManager.js, CameraRig.js, UI.js, Effects.js, Audio.js

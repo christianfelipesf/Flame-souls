@@ -2,6 +2,7 @@
 // blending de poses e locomoção procedural.
 import * as THREE from 'three';
 import { Rig } from './Rig.js';
+import { Ragdoll } from './Ragdoll.js';
 import { makePose, copyPose, lerpPose, sampleKeys } from './Pose.js';
 import { makeReactions } from './Moves.js';
 import { DEG, DT, clamp, curve, approachAngle, angleDiff, EASE } from './util.js';
@@ -39,6 +40,8 @@ export class Character {
     this.queued = null; this.pendingDeath = false; this.sprinting = false; this.blocking = false;
     copyPose(this.out, this.base); copyPose(this.from, this.base); this.blendT = 1; this.blendDur = 1;
     this.stepped = false; this.lastDir = null; this.clothSway = 0; this.bleedT = 0; this.burnT = 0; this.headYaw = 0; this.victim = null; this.hitSet.clear();
+    this.ragdoll = null; this.lastHit = null; this.flinchT = 0; this.hitDir = null;
+    this.rig.pelvis.position.x = this.rig.pelvis.position.z = 0;
     this.animate();
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
   }
@@ -98,7 +101,12 @@ export class Character {
   die() {
     this.hp = 0;
     if (this.moveName === 'riposted' || this.moveName === 'backstabbed') this.pendingDeath = this.moveName === 'riposted' ? 'deathDown' : 'deathFront';
-    else this.startAction('death');
+    else { this.startAction('death'); this.goLimp(); }
+  }
+  // o corpo vira ragdoll, empurrado pelo último golpe
+  goLimp() {
+    this.ragdoll = new Ragdoll(this, this.lastHit || new THREE.Vector3(0, 0.3, 0));
+    this.vel.set(0, 0, 0);
   }
 
   // ---------------------------------------------------------------- passo de simulação
@@ -127,7 +135,7 @@ export class Character {
     const dir = mv.useDir ? this.moveDir : this.facing;
     this.vel.set(Math.sin(dir) * sp, 0, Math.cos(dir) * sp);
     if (this.f >= mv.frames) {
-      if (this.pendingDeath) { const d = this.pendingDeath; this.pendingDeath = false; this.startAction(d); }
+      if (this.pendingDeath) { const d = this.pendingDeath; this.pendingDeath = false; this.startAction(d); this.lastHit = null; this.goLimp(); }
       else if (mv.hold) { this.f = mv.frames; this.vel.set(0, 0, 0); }
       else this.endAction();
     }
@@ -191,6 +199,7 @@ export class Character {
   }
 
   animate() {
+    if (this.ragdoll) { this.animateRagdoll(); return; }
     if (this.state === 'action') sampleKeys(this.move.keys, this.f, this.tgt);
     else this.freePose(this.tgt);
     if (this.blockW > 0 && this.cfg.blockPose) {
@@ -206,6 +215,7 @@ export class Character {
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y = this.facing;
     this.lookAt();
+    this.flinch();
     this.rig.root.updateMatrixWorld(true);
     this.rig.updateCaps();
     this.clothSway += (Math.min(0.6, spd * 0.1) - this.clothSway) * 0.08;
@@ -213,6 +223,29 @@ export class Character {
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
     this.rig.blade(this.bladeA, this.bladeB);
     this.game.combat?.constrainBlade(this);
+  }
+
+  animateRagdoll() {
+    const r = this.ragdoll;
+    if (this.stepped !== false) r.step();
+    r.pose();
+    this.pos.x = r.p[0].x; this.pos.z = r.p[0].z; this.vel.set(0, 0, 0);
+    this.rig.updateCaps();
+    this.rig.updateCloth(0);
+    this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
+    this.rig.blade(this.bladeA, this.bladeB);
+  }
+
+  // tranco procedural do golpe: o tronco cede na direção do impacto e volta com mola
+  flinch() {
+    if (!(this.flinchT > 0.01) || !this.hitDir) return;
+    if (this.stepped) this.flinchT *= 0.86;
+    const t = this.flinchT, e = Math.sin((1 - t) * Math.PI) * 0.6 + t * 0.4, k = (this.flinchK || 0.5) * e * 0.35;
+    // direção do golpe no espaço local do personagem
+    const c = Math.cos(this.facing), s = Math.sin(this.facing);
+    const fwd = this.hitDir[0] * s + this.hitDir[1] * c, side = this.hitDir[0] * c - this.hitDir[1] * s;
+    this.rig.chest.rotation.x += fwd * k; this.rig.chest.rotation.z -= side * k;
+    this.rig.neck.rotation.x += fwd * k * 0.8; this.rig.spine.rotation.x += fwd * k * 0.4;
   }
 
   // cabeça acompanha o alvo (como uma pessoa olhando o oponente)
