@@ -395,9 +395,8 @@ export class World {
     // (com contrafortes) antes de a rocha começar — nada de encosta lisa colada ao chão
     const FOUND = 10;
     {
-      // [x0,z0,x1,z1, normal x,z, altura]; a ponte (estrada) tem só o tabuleiro de 2,5 m
-      const edges = [[-41.8, -31.8, 46, -31.8, 0, -1], [46, -31.8, 46, 26, 1, 0], [-41.8, 26, 46, 26, 0, 1], [-41.8, -31.8, -41.8, 26, -1, 0],
-        [7.2, 26, 7.2, 58.2, 1, 0, 2.5], [-7.2, 58.2, 7.2, 58.2, 0, 1, 2.5], [-7.2, 26, -7.2, 58.2, -1, 0, 2.5]];
+      const edges = [[-41.8, -31.8, 46, -31.8, 0, -1], [46, -31.8, 46, 26, 1, 0], [7.2, 26, 46, 26, 0, 1], [7.2, 26, 7.2, 58.2, 1, 0],
+        [-7.2, 58.2, 7.2, 58.2, 0, 1], [-7.2, 26, -7.2, 58.2, -1, 0], [-41.8, 26, -7.2, 26, 0, 1], [-41.8, -31.8, -41.8, 26, -1, 0]];
       const bM = new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.95, color: 0x8a8278 });
       const buttG = new THREE.BoxGeometry(1.4, FOUND + 1, 1.2);
       for (const [x0, z0, x1, z1, nx, nz, hh] of edges) {
@@ -414,36 +413,10 @@ export class World {
         }
       }
     }
-    // ponte da entrada: arcos de pedra sob o tabuleiro e pilares que somem nas nuvens
-    {
-      const tA = wallT.clone(); tA.needsUpdate = true; tA.repeat.set(1 / 4.5, 1 / 4.5);
-      const archM = new THREE.MeshStandardMaterial({ map: tA, roughness: 0.95, color: 0x8f877d });
-      const deck = -2.5, spring = -9.5, W = 14.4;
-      const cuts = [26, 34, 42, 50, 58.2];
-      for (let i = 0; i < cuts.length - 1; i++) {
-        const za = cuts[i], zb = cuts[i + 1], r = (zb - za) / 2 - 0.9, cz = (za + zb) / 2;
-        const sh = new THREE.Shape();
-        sh.moveTo(za, deck); sh.lineTo(zb, deck); sh.lineTo(zb, spring); sh.lineTo(cz + r, spring);
-        sh.absarc(cz, spring, r, 0, Math.PI, false); sh.lineTo(za, spring); sh.closePath();
-        const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false, curveSegments: 14 });
-        g.rotateY(-Math.PI / 2);
-        const m = new THREE.Mesh(g, archM); m.position.x = W / 2 - 0.02; S.add(m);
-      }
-      for (const z of cuts.slice(1)) {
-        const last = z === 58.2, zc = last ? z - 0.9 : z, Hp = 80;
-        const t = wallT.clone(); t.needsUpdate = true; t.repeat.set(W / 4.5, Hp / 4.5);
-        const pm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, color: 0x8a8278 });
-        const p = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, Hp, 1.8), pm); p.position.set(0, spring - Hp / 2 + 0.5, zc); S.add(p);
-        // quebra-mar: pilar alarga em degraus para baixo
-        const p2 = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, Hp, 3), pm); p2.position.set(0, spring - 14 - Hp / 2, zc); S.add(p2);
-      }
-      // cornija ao longo das laterais do tabuleiro
-      for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 32.2), archM); c.position.set(sx * 7.35, -0.4, 42.1); S.add(c); }
-    }
     // rochedo: começa sob a fundação, segue o contorno do piso e se abre para baixo, irregular e em
     // estratos (textura de rocha), até sumir no mar de nuvens
     {
-      const inside = (x, z) => x > -41.8 && x < 46 && z > -31.8 && z < 26; // a ponte não tem rocha embaixo
+      const inside = (x, z) => (x > -41.8 && x < 46 && z > -31.8 && z < 26) || (x > -7.2 && x < 7.2 && z > 25 && z < 58.2);
       const rockT = (() => {
         const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
         g.fillStyle = '#8a8580'; g.fillRect(0, 0, 256, 256);
