@@ -74,13 +74,12 @@ export class Combat {
     for (const t of g.chars) {
       if (t === c || t.dead || !t.rig.root.visible) continue;
       if (Math.hypot(t.pos.x - O.x, t.pos.z - O.z) > L + 1.2 * t.rig.o.scale + 0.6) continue;
-      const ally = !this.hostile(c, t);
-      const kind = ally ? 'solid' : (t.cfg.brittle && active) ? 'bone' : 'body';
+      const kind = (t.cfg.brittle && active) ? 'bone' : 'body'; // fogo amigo: inimigos também se ferem
       for (const cap of t.rig.caps) cols.push({ t, kind, a: cap.A, b: cap.B, r: cap.R + br });
       if (t.isBlocking) {
         const A = new THREE.Vector3(), B = new THREE.Vector3();
         const r = this.shieldCap(t, A, B);
-        cols.push({ t, kind: ally ? 'solid' : 'shield', a: A, b: B, r: r + br });
+        cols.push({ t, kind: 'shield', a: A, b: B, r: r + br });
       }
     }
     // as próprias pernas e o quadril: a arma não atravessa o próprio corpo
@@ -208,7 +207,7 @@ export class Combat {
         att.freeze = 6; att.startRebound(); continue;
       }
       const t = att.contact;
-      if (!t || att.hitSet.has(t) || t.dead || !this.hostile(att, t)) continue;
+      if (!t || att.hitSet.has(t) || t.dead) continue;
       if (t.invuln || t.iframes) continue; // i-frames: a lâmina para no corpo, mas sem dano
       this.resolve(att, t, att.move, att.contactKind, att.contactPt, false);
     }
@@ -221,9 +220,13 @@ export class Combat {
   bleed(att, t, pt, amount, ranged) {
     const g = this.game;
     sprayDir.set(t.pos.x - att.pos.x, 0.45, t.pos.z - att.pos.z).normalize();
-    g.fx.burst(pt, 0x6e0a0a, Math.round(16 + amount * 14), 4, sprayDir, true);
+    const pl = t === g.player;
+    g.fx.burst(pt, 0x6e0a0a, Math.round((pl ? 24 : 16) + amount * 14), 4, sprayDir, true);
+    g.fx.burst(pt, 0x8a0c0c, pl ? 10 : 4, 1.6, null, true); // escorre
     g.fx.decal(t.pos.x + sprayDir.x * 0.4, t.pos.z + sprayDir.z * 0.4, 0.35 + amount * 0.5);
-    stainRig(t.rig, 0.04 + amount * 0.05, 0);
+    if (pl) g.fx.decal(t.pos.x, t.pos.z, 0.3 + amount * 0.3);
+    stainRig(t.rig, (pl ? 0.07 : 0.04) + amount * 0.05, 0);
+    if (pl) g.ui.bloodFlash?.(amount);
     if (!ranged) stainRig(att.rig, att.distTo(t) < 2.2 ? 0.015 + amount * 0.02 : 0, 0.1 + amount * 0.1);
   }
 
@@ -336,7 +339,7 @@ export class Combat {
           if (t.isBlocking) {
             const A = new THREE.Vector3(), B = new THREE.Vector3(), r = this.shieldCap(t, A, B);
             if (segSegDist2(_s0, _s1, A, B) < r * r) {
-              if (this.hostile(a.owner, t)) { this.resolve(a.owner, t, ARROW, 'shield', a.pos, true); a.owner.hitSet.delete(t); }
+              this.resolve(a.owner, t, ARROW, 'shield', a.pos, true); a.owner.hitSet.delete(t);
               g.fx.burst(a.pos, 0xffc860, 6, 2);
               this._stick(a, t.rig.handL); done = true; break;
             }
@@ -348,7 +351,7 @@ export class Combat {
             if (segSegDist2(_s0, _s1, cap.A, cap.B) < rr * rr) { hit = cap; break; }
           }
           if (!hit) continue;
-          if (this.hostile(a.owner, t) && !t.invuln) {
+          if (!t.invuln) {
             this.resolve(a.owner, t, ARROW, 'body', a.pos, true);
             a.owner.hitSet.delete(t);
           }
@@ -391,7 +394,7 @@ export class Combat {
         const m = { dmg: sh.dmg, poise: sh.poise, stDmg: sh.dmg, unblockable: true, shake: 0.2 };
         const cx = hitPt.x, cz = hitPt.z;
         for (const t of g.chars) {
-          if (!this.hostile(ch, t) || t.dead || t.iframes || t.invuln) continue;
+          if (t === ch || t.dead || t.iframes || t.invuln) continue;
           const dd = Math.hypot(t.pos.x - cx, t.pos.z - cz);
           if (dd > sh.r + t.radius) continue;
           _v.set(t.pos.x, 1.1 * t.rig.o.scale, t.pos.z);

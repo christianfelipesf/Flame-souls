@@ -10,6 +10,7 @@ import { CameraRig } from './src/CameraRig.js';
 import { UI } from './src/UI.js';
 import { Effects } from './src/Effects.js';
 import { Sfx } from './src/Audio.js';
+import { Music } from './src/Music.js';
 import { cleanRig } from './src/Models.js';
 
 const mobile = matchMedia('(pointer: coarse)').matches;
@@ -32,6 +33,7 @@ const game = {
 };
 game.world = new World(game.scene, renderer);
 game.sfx = new Sfx();
+game.music = new Music(game.sfx);
 game.input = new InputManager(renderer.domElement);
 game.cam = new CameraRig(camera); game.cam.world = game.world;
 game.fx = new Effects(game.scene);
@@ -57,8 +59,9 @@ function restart() {
   for (const e of game.enemies) e.reset();
   game.combat.clearArrows();
   game.fx.clearDecals();
-  game.world.fog.on = false; game.world.fogShow = true;
-  game.bossFight = null;
+  for (const f of game.world.fogs) f.on = true;
+  game.world.fog.all = false;
+  game.bossFight = null; game.track = null; game.music.play(null);
   game.cam.snap(game.player);
   game.over = 0;
   game.ui.show('', '');
@@ -71,6 +74,7 @@ function start() {
   game.started = true;
   overlay.classList.add('hidden');
   game.sfx.init();
+  game.music.init(); game.music.play(null);
   game.input.allowLock = !mobile;
   if (!mobile) renderer.domElement.requestPointerLock?.();
 }
@@ -111,17 +115,35 @@ function tick() {
   for (const e of g.enemies) if (!e.asleep) e.step();
   const C = g.chars;
   for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) separate(C[i], C[j]);
-  for (const c of C) W.collideCircle(c.pos, c.radius);
+  for (const c of C) W.collideCircle(c.pos, c.radius, !!c.isEnemy);
   g.combat.step();
   g.fx.step();
 
   // névoa do chefe: ao atravessar, fecha atrás; some com o chefe morto
   const pz = g.player.pos.z, px = g.player.pos.x;
-  if (!g.boss.dead && !W.fog.on && pz < -9.4 && Math.abs(px) < 10) { W.fog.on = true; g.sfx.play('fog'); g.bossFight = g.boss; }
-  if (g.boss.dead) { W.fog.on = false; W.fogShow = false; }
+  // como no DS: atravessou a névoa do chefe, ela prende você lá dentro até ele cair
+  if (!g.boss.dead && !W.fog.all && pz < -9.4 && Math.abs(px) < 10) { W.fog.all = true; g.sfx.play('fog'); g.bossFight = g.boss; }
+  if (g.boss.dead && W.fog.on) { W.fog.on = false; W.fog.all = false; }
+  if (g.giant.dead) for (const f of W.giantFogs) f.on = false;
   const inGiant = px > 16.4 && px < 44.2 && pz > -8.2 && pz < 24.2;
   if (!g.giant.dead && inGiant) g.bossFight = g.giant;
   else if (g.bossFight === g.giant && !inGiant) g.bossFight = null;
+  // música: cada chefe tem a sua, só durante a luta
+  const bfNow = g.bossFight, P0 = g.player;
+  const track = bfNow && !bfNow.dead && !g.player.dead && (bfNow === g.boss ? W.fog.all : bfNow.active) ? (bfNow === g.giant ? 'giant' : 'knight') : null;
+  if (track !== g.track) {
+    if (!track && g.track && bfNow?.dead) g.music.victory();
+    else if (!track && g.player.dead) g.music.death();
+    else g.music.play(track);
+    g.track = track;
+  }
+  // quanto menos vida, mais rápida e épica a música (o chefe ferido também acirra um pouco)
+  if (track) g.music.setIntensity(Math.max(1 - P0.hp / P0.maxHp, (1 - bfNow.hp / bfNow.maxHp) * 0.4));
+  // jogador ferido sangra: gotas pingando com a vida baixa
+  const P = g.player;
+  if (!P.dead && P.hp < P.maxHp * 0.35 && Math.random() < 0.05) {
+    g.fx.burst(P.pos.clone().setY(1.0), 0x7a0808, 2, 0.6, null, true);
+  }
   const bf = g.bossFight;
   if (bf?.dead && !bf.announced) {
     bf.announced = true;

@@ -47,11 +47,12 @@ export class World {
   cyl(x, z, r, y1, y0 = 0) { const c = { x, z, r, y0, y1, on: true }; this.cyls.push(c); return c; }
 
   // empurra um círculo (corpo) para fora de tudo que for mais alto que um degrau
-  collideCircle(p, r) {
+  collideCircle(p, r, isEnemy = false) {
     for (let it = 0; it < 3; it++) {
       let moved = false;
       for (const b of this.boxes) {
         if (!b.on || b.y1 < 0.25 || b.y0 > 1.6) continue;
+        if (b.ghost && !(b.all || (b.foe && isEnemy))) continue; // névoa: só barra inimigos (e o jogador durante a luta)
         const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
         let dx = p.x - cx, dz = p.z - cz;
         const d2 = dx * dx + dz * dz;
@@ -81,7 +82,7 @@ export class World {
   near(o, reach, out) {
     out.length = 0;
     for (const b of this.boxes) {
-      if (b.on && o.x > b.x0 - reach && o.x < b.x1 + reach && o.z > b.z0 - reach && o.z < b.z1 + reach && o.y < b.y1 + reach) out.push(b);
+      if (b.on && !b.ghost && o.x > b.x0 - reach && o.x < b.x1 + reach && o.z > b.z0 - reach && o.z < b.z1 + reach && o.y < b.y1 + reach) out.push(b);
     }
     for (const c of this.cyls) if (c.on && Math.hypot(o.x - c.x, o.z - c.z) < c.r + reach && o.y < c.y1 + reach) out.push(c);
     return out;
@@ -89,13 +90,13 @@ export class World {
 
   // primeira interseção do segmento a→b com os colisores inflados por r; retorna fração [0,1] ou -1
   // (se 'list' for dado, testa só esses colisores)
-  segHit(a, b, r, list) {
+  segHit(a, b, r, list, opaque = false) {
     let best = 2;
     const L = list || null;
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const boxes = L ? L.filter((c) => c.x0 !== undefined) : this.boxes;
     for (const bx of boxes) {
-      if (!bx.on) continue;
+      if (!bx.on || (bx.ghost && !opaque)) continue; // armas, flechas e câmera atravessam a névoa
       let t0 = 0, t1 = 1, ok = true;
       for (const [o, d, lo, hi] of [[a.x, dx, bx.x0 - r, bx.x1 + r], [a.y, dy, bx.y0 - r, bx.y1 + r], [a.z, dz, bx.z0 - r, bx.z1 + r]]) {
         if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { ok = false; break; } continue; }
@@ -160,7 +161,7 @@ export class World {
   }
 
   // linha de visão (olhos → olhos)
-  sees(a, b) { return this.segHit(a, b, 0.02) < 0; }
+  sees(a, b) { return this.segHit(a, b, 0.02, null, true) < 0; } // a névoa bloqueia a visão dos inimigos
 
   // ------------------------------------------------------------------ construção
   build(renderer) {
@@ -278,8 +279,32 @@ export class World {
     wallZ(10.6, -30.2, -8.6, 7);
     wallX(-29.6, -11.2, 11.2, 7);
     for (const [x, z] of [[-7.5, -27], [7.5, -27], [-7.5, -12], [7.5, -12]]) column(x, z, 7);
-    this.fog = block(-1.6, 1.6, -8.75, -8.45, 3.6, 0, new THREE.MeshBasicMaterial({ color: 0xbfc4d8, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
-    this.fog.on = false;
+    // névoas (portas de arena): só o jogador atravessa; inimigos nunca entram nem saem
+    this.fogMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { t: { value: 0 }, a: { value: 0.78 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform float t; uniform float a;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){ vec2 p = vUv * vec2(3.0, 4.0);
+          float v = n(p + vec2(t*0.3, -t*0.5)) * 0.6 + n(p*2.3 + vec2(-t*0.6, t*0.2)) * 0.4;
+          float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x) * smoothstep(1.0, 0.75, vUv.y);
+          gl_FragColor = vec4(vec3(0.85, 0.87, 0.95) * (0.7 + v * 0.5), a * edge * (0.45 + v * 0.55)); }`,
+    });
+    this.fogs = [];
+    const fogGate = (x0, x1, z0, z1, h) => {
+      const b = this.box(x0, x1, z0, z1, h); b.ghost = true; b.foe = true; b.all = false;
+      const w = Math.max(x1 - x0, z1 - z0);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.fogMat);
+      m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2);
+      if (x1 - x0 < z1 - z0) m.rotation.y = Math.PI / 2;
+      S.add(m); b.mesh = m; this.fogs.push(b);
+      return b;
+    };
+    this.fog = fogGate(-1.6, 1.6, -8.75, -8.45, 3.6);
+    this.giantFogs = [fogGate(15.45, 15.75, 1, 3.6, 3.6), fogGate(15.45, 15.75, 13, 15.6, 3.6)];
     // tochas
     const iron = new THREE.MeshStandardMaterial({ color: 0x2a2622, metalness: 0.7, roughness: 0.6 });
     const flameM = new THREE.MeshBasicMaterial({ color: 0xffa24a });
@@ -341,9 +366,7 @@ export class World {
     this.lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 13 + i * 3) * 2.5 + Math.sin(t * 29 + i) * 1.8; });
     this.flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 17 + i * 1.7) * 0.15; });
     if (camPos) this.sky.position.copy(camPos);
-    if (this.fog.mesh) {
-      this.fog.mesh.visible = this.fog.on || this.fogShow;
-      this.fog.mesh.material.opacity = (this.fog.on ? 0.3 : 0.16) + Math.sin(t * 3) * 0.05;
-    }
+    this.fogMat.uniforms.t.value = t;
+    for (const f of this.fogs) f.mesh.visible = f.on;
   }
 }

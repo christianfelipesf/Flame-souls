@@ -110,7 +110,7 @@ export class Character {
     if (this.state === 'action') this.stepAction();
     this.stepResources();
     this.pos.addScaledVector(this.vel, DT);
-    this.game.world?.collideCircle(this.pos, this.radius);
+    this.game.world?.collideCircle(this.pos, this.radius, !!this.isEnemy);
     this.animate();
   }
 

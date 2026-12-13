@@ -10,6 +10,8 @@ atravessa nada. Sem sombras dinâmicas nem pós-processamento, para rodar leve n
 - **Pátio (spawn ao sul)**: área dos esqueletos. Espadachins com broquel (erguem o escudo quando você
   ataca, rodeiam e golpeiam) e dois arqueiros atrás das muretas perto do portão norte. Ruínas, colunas,
   poço, caixotes e barris — todos sólidos.
+- **Arenas como no DS**: névoas nas portas — só o jogador atravessa; nenhum inimigo entra ou sai (e eles
+  não enxergam através dela).
 - **Norte — arena do chefe**: atravesse a névoa; ela fecha atrás de você até o Cavaleiro Carcomido cair.
 - **Leste — arena do gigante**: duas passagens (entra e sai à vontade). O gigante é largo demais para
   passar pelas portas, mas a clava alcança pelo vão. Seu couro é grosso: o golpe quica e faz cócegas
@@ -76,8 +78,15 @@ Rolar (segurar = correr) / Escudo / Aparar / Lock / 2 Mãos.
   corpos dos aliados.
 - **Ossos x carne**: contra esqueletos, a lâmina com o golpe ativo atravessa e corta os ossos (sem rebote,
   estilhaços); contra carne, para e volta. Flechas ricocheteiam nos ossos.
+- **Fogo amigo**: armas, flechas e ondas de choque dos inimigos também ferem outros inimigos (um arqueiro
+  pode acertar o esqueleto que está na frente; a varredura do chefe pega quem estiver perto).
+- **Música** (`src/Music.js`): trilhas originais sintetizadas em tempo real — coral com formantes, cordas
+  em ostinato, metais, tímpanos/taikos e reverberação de salão. Uma para cada chefe, vento ambiente no
+  castelo, vinheta de vitória e de morte. Quanto menos vida o jogador tem, mais rápida (até +28%) e épica
+  fica: coral agudo, cordas em semicolcheias, percussão em todo tempo e metais o tempo todo.
 - **Sangue**: inimigos de carne sangram — o jato pinta o chão (gotas viram manchas onde caem), o ferido vai
-  ficando manchado, a lâmina escurece de sangue a cada acerto e quem bate de perto se suja também.
+  ficando manchado, a lâmina escurece de sangue a cada acerto e quem bate de perto se suja também. O jogador sangra igual: vinheta vermelha ao ser ferido e, com pouca
+  vida, sangue pingando e a borda da tela pulsando.
 - **Flechas**: projéteis com gravidade e mira com antecipação; batem no escudo (bloqueio), cravam no corpo
   (presas ao osso atingido), nos muros e no chão. Rolando (i-frames) a flecha passa.
 - **Mundo** (`src/World.js`): toda peça sólida é criada junto com o seu colisor (caixa ou cilindro), então
@@ -110,5 +119,6 @@ src/World.js      castelo, colisores (caixas/cilindros), montanha e céu
 src/Foe.js        base da IA: percepção, perseguição, volta para casa
 src/Enemy.js      chefe, esqueleto espadachim, arqueiro e gigante
 src/Combat.js     colisão da arma, flechas, ondas de choque, sangue e resolução de golpes
+src/Music.js      trilha sonora dinâmica
 src/InputManager.js, CameraRig.js, UI.js, Effects.js, Audio.js
 ```
