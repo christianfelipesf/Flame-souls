@@ -240,7 +240,7 @@ export class Combat {
       att.startAction('parried');
       t.f = Math.max(t.f, 24);
       att.freeze = t.freeze = 8;
-      g.sfx.play('parry'); g.fx.burst(t.rig.shieldCenter(hitPt), 0xffe2a0, 14, 4);
+      g.sfx.play('parry'); if (t === g.player) g.music?.hit('parry'); g.fx.burst(t.rig.shieldCenter(hitPt), 0xffe2a0, 14, 4);
       g.shake(0.12); g.ui.flash('APARADO');
       return 'parry';
     }
@@ -275,6 +275,7 @@ export class Combat {
     const counter = t.state === 'action' && t.move.type === 'attack' && !t.hyperArmor ? 1.15 : 1;
     const dmg = Math.max(1, Math.round(m.dmg * counter * (ranged ? 1 : att.dmgMul) * (t.cfg.armor || 1)));
     t.hp -= dmg; g.ui.damage(t, dmg);
+    if (t === g.player) g.music?.hit('hurt'); else if (att === g.player) g.music?.hit('deal');
     const pd = m.poise * (ranged ? 1 : att.poiseMul);
     t.poise -= pd * (t.hyperArmor ? 0.5 : 1) * (t.cfg.poiseArmor || 1);
     t.poiseTimer = 0;

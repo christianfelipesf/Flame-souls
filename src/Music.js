@@ -26,10 +26,30 @@ const GIANT = { // "Gigante da Muralha" — Dó menor, 74 bpm, pesado
   heavy: true,
 };
 
+const SKEL = { // "Ossos do Pátio" — Lá frígio, 104 bpm: cravo seco, estalos de osso, coral grave
+  bpm: 104,
+  chords: [
+    [[45, 48, 52, 57], 33], [[45, 48, 52, 57], 33], [[46, 50, 53, 58], 34], [[45, 48, 52, 57], 33],
+    [[43, 47, 50, 55], 31], [[41, 45, 48, 53], 29], [[40, 44, 47, 52], 28], [[40, 44, 47, 52], 28],
+  ],
+  ost: [0, 12, 1, 12, 7, 12, 1, 3],
+  skel: true,
+};
+
 export class Music {
-  constructor(sfx) { this.sfx = sfx; this.cur = null; this.want = null; this.intensity = 0; this.target = 0; }
+  constructor(sfx) { this.sfx = sfx; this.cur = null; this.want = null; this.intensity = 0; this.target = 0; this.base = 0; this.heat = 0; }
   // 0 = calmo … 1 = desesperado: acelera o tempo e acrescenta camadas conforme o jogador perde vida
-  setIntensity(k) { this.target = Math.max(0, Math.min(1, k)); }
+  // A intensidade final mistura a vida (base) com o "calor" do combate: levar golpe esquenta muito,
+  // acertar esquenta um pouco, e o calor esfria sozinho em alguns segundos. Tudo segue aos poucos.
+  setIntensity(k) { this.base = Math.max(0, Math.min(1, k)); }
+  hit(kind) {
+    if (!this.cur) return;
+    this.heat = Math.min(1, this.heat + (kind === 'hurt' ? 0.45 : kind === 'parry' ? 0.3 : 0.15));
+    if (kind === 'hurt' && this.ctx) { // acento: tímpano grave no tom atual
+      const s = this.cur, root = s.song.chords[(((s.step % 128) / 8) | 0) % 8][1] + s.tr;
+      this.timp(this.ctx.currentTime + 0.02, root, 0.5);
+    }
+  }
 
   init() {
     const c = this.sfx.ctx;
@@ -75,7 +95,7 @@ export class Music {
   }
   strings(t, m, dur, vol) {
     const c = this.ctx, g = c.createGain(); this._env(g, t, 0.012, vol, dur * 0.6, 0.18);
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.7;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700 + this.intensity * 2600; lp.Q.value = 0.7; // mais brilho com a tensão
     lp.connect(g); g.connect(this.bus);
     for (const det of [-6, 7]) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det;
@@ -91,6 +111,26 @@ export class Music {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m) * k; o.detune.value = det;
       o.connect(lp); o.start(t); o.stop(t + dur + 0.5);
     }
+  }
+  // cravo/alaúde seco (pinçado)
+  pluck(t, m, vol) {
+    const c = this.ctx, g = c.createGain();
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(4200, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.3);
+    hp.connect(lp); lp.connect(g); g.connect(this.bus);
+    for (const [k, ty] of [[1, 'square'], [2, 'sawtooth']]) {
+      const o = c.createOscillator(); o.type = ty; o.frequency.value = mtof(m) * k; o.detune.value = (Math.random() - 0.5) * 8;
+      o.connect(hp); o.start(t); o.stop(t + 0.6);
+    }
+  }
+  // estalo de osso (bloco de madeira seco)
+  click(t, vol, hi = 1) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1500 * hi, t); o.frequency.exponentialRampToValueAtTime(800 * hi, t + 0.03);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.08);
+    this._noise(t, 0.03, 5000, vol * 0.4, this.bus, true);
   }
   timp(t, m, vol) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
@@ -136,16 +176,22 @@ export class Music {
     if (!this.ctx) return;
     if (this.cur && this.cur.name === name) return;
     const c = this.ctx, t = c.currentTime;
-    const song = name === 'giant' ? GIANT : name === 'knight' ? KNIGHT : null;
-    this.bus.gain.cancelScheduledValues(t);
-    this.bus.gain.setValueAtTime(this.bus.gain.value, t);
-    if (!song) { this.bus.gain.linearRampToValueAtTime(0, t + 2.5); this.cur = null; this._ambient(true); return; }
-    this.bus.gain.linearRampToValueAtTime(1, t + 0.3);
+    const song = name === 'giant' ? GIANT : name === 'knight' ? KNIGHT : name === 'skel' ? SKEL : null;
+    // crossfade: a música atual some aos poucos no próprio barramento (as notas já agendadas terminam nele)
+    // e a nova entra crescendo num barramento novo — nunca há corte seco
+    const old = this.bus;
+    old.gain.cancelScheduledValues(t); old.gain.setValueAtTime(old.gain.value, t);
+    old.gain.linearRampToValueAtTime(0, t + (song ? 3 : 2.5));
+    setTimeout(() => old.disconnect(), 4500);
+    this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(this.master); this.bus.connect(this.verb);
+    if (!song) { this.cur = null; this._ambient(true); return; }
+    this.bus.gain.setValueAtTime(0, t); this.bus.gain.linearRampToValueAtTime(1, t + (this.cur ? 3 : 1.2));
     this._ambient(false);
     // entrada: golpe de tambor + coral em crescendo
-    this.taiko(t + 0.05, 0.9); this.timp(t + 0.05, song.chords[0][1], 0.8);
-    this.choir(t + 0.05, song.chords[0][0].map((m) => m + 12), 2.2, 0.05);
-    this.cur = { name, song, step: 0, next: t + 60 / song.bpm * 2 };
+    if (!song.skel) { this.taiko(t + 0.05, 0.9); this.timp(t + 0.05, song.chords[0][1], 0.8); this.choir(t + 0.05, song.chords[0][0].map((m) => m + 12), 2.2, 0.05); }
+    else { this.click(t + 0.05, 0.4); this.click(t + 0.2, 0.3, 1.3); }
+    // tr = transposição atual (sobe meio tom por compasso até o alvo); mel = melodia gerada
+    this.cur = { name, song, step: 0, next: t + 60 / song.bpm * (song.skel ? 0.5 : 2), tr: Math.round(this.intensity * 5), mel: null, last: song.chords[0][0][3] + 12 };
   }
   stop() { this.play(null); }
   _ambient(on) {
@@ -172,47 +218,94 @@ export class Music {
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 3.6);
   }
 
+  // Melodia procedural: a cada frase de 8 compassos, um passeio pelas notas do acorde (sem repetir igual)
+  _melody(song) {
+    const out = [];
+    let n = this.cur.last;
+    for (let b = 0; b < 8; b++) {
+      const chord = song.chords[b][0].map((m) => m + 12), bar = [];
+      for (let k = 0; k < 2; k++) {
+        // nota do acorde (em várias oitavas) mais próxima de um passo aleatório
+        const want = n + Math.round((Math.random() - 0.5) * 7);
+        let best = chord[0], bd = 99;
+        for (const c of chord) for (const o of [-12, 0, 12]) { const v = c + o; if (Math.abs(v - want) < bd && v >= 55 && v <= 77) { bd = Math.abs(v - want); best = v; } }
+        bar.push(best); n = best;
+      }
+      out.push(bar);
+    }
+    out[7][1] = null; // respiração no fim da frase
+    this.cur.last = n;
+    return out;
+  }
+
   _schedule(horizon) {
     const s = this.cur;
     if (!s || !this.ctx) return;
     const song = s.song;
     const h = horizon ?? this.ctx.currentTime + 0.25;
+    const ramp = (a, b) => Math.max(0, Math.min(1, (this.intensity - a) / (b - a))); // entrada suave de camada
     while (s.next < h) {
-      this.intensity += (this.target - this.intensity) * 0.04; // muda aos poucos, nota a nota
+      this.heat *= 0.985; // o calor do combate esfria (~6 s)
+      this.target = Math.min(1, this.base + this.heat * 0.35);
+      this.intensity += (this.target - this.intensity) * 0.03; // segue vida + combate aos poucos, nota a nota
       const K = this.intensity;
-      const e8 = 60 / (song.bpm * (1 + 0.28 * K)) / 2; // colcheia: até 28% mais rápido
+      const e8 = 60 / (song.bpm * (1 + 0.28 * K)) / 2; // colcheia: acelera até 28%
       const t = s.next, i = s.step % 128, bar = (i / 8) | 0, beat = i % 8;
-      const [chord, root] = song.chords[bar % 8], second = bar >= 8 || K > 0.7; // desesperado: metais sempre
-      const vol = 1 + K * 0.45;
-      // camadas extras: coral agudo, cordas em semicolcheias, percussão em todo tempo
-      if (K > 0.3 && beat === 0) this.choir(t, chord.map((m) => m + 12), e8 * 8, 0.018 + K * 0.02);
-      if (K > 0.55) this.strings(t + e8 / 2, root + 24 + song.ost[(beat + 3) % 8], e8 / 2, 0.028 * vol);
-      if (K > 0.45 && beat % 2 === 1) song.heavy ? this.taiko(t, 0.3 + K * 0.3) : this.timp(t, root, 0.25 + K * 0.25);
-      if (K > 0.75 && bar % 4 === 3 && beat === 4) this.swell(t, e8 * 4, 0.14);
-      // coral: acorde por compasso (segunda metade dobra uma oitava acima)
       if (beat === 0) {
-        this.choir(t, chord, e8 * 8, (second ? 0.034 : 0.04) * vol);
-        if (second) this.choir(t, [chord[chord.length - 1] + 12], e8 * 8, 0.022);
+        // modulação: a cada compasso o tom sobe (ou desce) meio tom em direção ao alvo — até +5
+        const want = Math.round(K * 5);
+        if (s.tr < want) s.tr++; else if (s.tr > want) s.tr--;
+        if (bar % 8 === 0) s.mel = this._melody(song);
       }
-      // ostinato de cordas em colcheias
+      const T = s.tr;
+      const [chord0, root0] = song.chords[bar % 8];
+      const chord = chord0.map((m) => m + T), root = root0 + T;
+      const vol = 1 + K * 0.45;
       const ost = song.ost[beat];
-      this.strings(t, root + 12 + ost, e8, (song.heavy ? 0.05 : 0.045) * vol);
-      if (song.heavy) this.strings(t, root + ost, e8, 0.04);
-      // percussão
-      if (song.heavy) {
-        if (beat === 0 || beat === 3 || beat === 4) this.taiko(t, beat === 0 ? 0.85 : 0.55);
-        if (beat === 0) this.brass(t, root, e8 * 1.5, 0.05);
-        if (beat === 3) this.brass(t, root, e8, 0.04);
+
+      if (song.skel) {
+        // ---- esqueletos: cravo em ostinato, estalos de osso, coral grave em pedal
+        this.pluck(t, root + 12 + ost, 0.09 * vol);
+        if (beat % 2 === 0) this.pluck(t, root + 24 + song.ost[(beat + 2) % 8], 0.055 * vol);
+        if (beat === 0) this.choir(t, [root + 12, root + 19], e8 * 8, 0.03 * vol);
+        this.click(t, beat % 4 === 0 ? 0.32 : beat % 2 ? 0.12 : 0.2, beat % 3 ? 1 : 1.35);
+        if (beat === 3 || beat === 6) this.click(t + e8 / 2, 0.16, 1.6);
+        // tensão crescente: cordas, tambor, coral agudo e melodia
+        const a = ramp(0.15, 0.55), b = ramp(0.4, 0.85);
+        if (a > 0.02) this.strings(t, root + ost, e8, 0.04 * a);
+        if (a > 0.02 && (beat === 0 || beat === 3 || beat === 6)) this.taiko(t, 0.5 * a);
+        if (b > 0.02 && beat === 0) this.choir(t, chord.map((m) => m + 12), e8 * 8, 0.03 * b);
+        if (b > 0.02 && beat % 2 === 0 && s.mel) { const n = s.mel[bar % 8][beat < 4 ? 0 : 1]; if (n !== null && beat % 4 === 0) this.brass(t, n + T - 12, e8 * 3.5, 0.05 * b); }
       } else {
-        if (beat === 0) this.timp(t, root, 0.75);
-        if (beat === 4) this.timp(t, root + 7, 0.45);
-      }
-      if (bar % 8 === 7 && beat >= 4) { this.timp(t, root, 0.35); this.timp(t + e8 / 2, root, 0.3); } // rufo
-      if (bar % 8 === 7 && beat === 4) this.swell(t, e8 * 4, 0.12);
-      // melodia dos metais na segunda metade
-      if (second && (beat === 0 || beat === 4)) {
-        const n = song.melody[bar % 8][beat === 0 ? 0 : 1];
-        if (n !== null) this.brass(t, n, e8 * 4, (song.heavy ? 0.07 : 0.06) * vol);
+        // ---- chefes: coral por compasso, ostinato, percussão, metais
+        const second = bar >= 8;
+        if (beat === 0) {
+          this.choir(t, chord, e8 * 8, (second ? 0.034 : 0.04) * vol);
+          if (second) this.choir(t, [chord[chord.length - 1] + 12], e8 * 8, 0.022);
+        }
+        this.strings(t, root + 12 + ost, e8, (song.heavy ? 0.05 : 0.045) * vol);
+        if (song.heavy) this.strings(t, root + ost, e8, 0.04);
+        if (song.heavy) {
+          if (beat === 0 || beat === 3 || beat === 4) this.taiko(t, beat === 0 ? 0.85 : 0.55);
+          if (beat === 0) this.brass(t, root, e8 * 1.5, 0.05);
+          if (beat === 3) this.brass(t, root, e8, 0.04);
+        } else {
+          if (beat === 0) this.timp(t, root, 0.75);
+          if (beat === 4) this.timp(t, root + 7, 0.45);
+        }
+        if (bar % 8 === 7 && beat >= 4) { this.timp(t, root, 0.35); this.timp(t + e8 / 2, root, 0.3); } // rufo
+        if (bar % 8 === 7 && beat === 4) this.swell(t, e8 * 4, 0.12);
+        // camadas que crescem continuamente com a tensão
+        const a = ramp(0.2, 0.6), b = ramp(0.45, 0.9), m = Math.max(second ? 1 : 0, ramp(0.5, 0.85));
+        if (a > 0.02 && beat === 0) this.choir(t, chord.map((x) => x + 12), e8 * 8, 0.038 * a);
+        if (b > 0.02) this.strings(t + e8 / 2, root + 24 + song.ost[(beat + 3) % 8], e8 / 2, 0.03 * b);
+        if (a > 0.02 && beat % 2 === 1) song.heavy ? this.taiko(t, 0.55 * a) : this.timp(t, root, 0.45 * a);
+        if (b > 0.5 && bar % 4 === 3 && beat === 4) this.swell(t, e8 * 4, 0.14 * b);
+        // melodia (procedural) dos metais: segunda metade, ou sempre quando a vida está baixa
+        if (m > 0.02 && (beat === 0 || beat === 4) && s.mel) {
+          const n = s.mel[bar % 8][beat === 0 ? 0 : 1];
+          if (n !== null) this.brass(t, n + T - (song.heavy ? 12 : 0), e8 * 4, (song.heavy ? 0.07 : 0.06) * vol * m);
+        }
       }
       s.step++; s.next += e8;
     }
