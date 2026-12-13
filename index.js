@@ -103,8 +103,34 @@ function start() {
   game.sfx.init();
   game.music.init(); game.music.play(null);
   game.input.allowLock = !mobile;
-  if (!mobile) renderer.domElement.requestPointerLock?.();
+  if (!mobile) game.input.lock();
 }
+
+// pausa: ao trocar de aba, clicar fora da janela ou soltar o mouse (Esc). Clique/toque volta ao jogo.
+const pauseEl = document.getElementById('pause'), pauseTxt = document.getElementById('pauseTxt');
+game.paused = false;
+function setPaused(v) {
+  if (!game.started) return;
+  game.paused = v; pauseEl.classList.toggle('hidden', !v);
+  if (v) { game.input.releaseAll(); if (document.pointerLockElement) document.exitPointerLock?.(); pauseTxt.textContent = mobile ? 'toque para continuar' : 'clique para continuar'; }
+}
+function unpause(e) {
+  e?.preventDefault();
+  game.sfx.init(); // retoma o áudio (celular exige um gesto do usuário)
+  if (mobile) setPaused(false);
+  else game.input.lock(); // a pausa sai no pointerlockchange
+}
+pauseEl.addEventListener('click', unpause);
+pauseEl.addEventListener('touchend', unpause);
+game.input.onLockFail = () => { pauseTxt.textContent = 'clique de novo para continuar'; };
+document.addEventListener('pointerlockchange', () => {
+  if (mobile || !game.started) return;
+  setPaused(document.pointerLockElement !== renderer.domElement);
+});
+document.addEventListener('pointerlockerror', () => game.input.onLockFail());
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+addEventListener('blur', () => setPaused(true));
+addEventListener('pagehide', () => setPaused(true));
 overlay.addEventListener('click', start);
 overlay.addEventListener('touchend', (e) => { e.preventDefault(); document.body.classList.add('touch'); start(); });
 
@@ -253,7 +279,7 @@ function frame(now) {
     if (Math.abs(npr - pr) > 0.01) { pr = npr; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
     prT = 0; prN = 0;
   }
-  acc += dt;
+  if (game.paused) acc = 0; else acc += dt;
   let n = 0;
   while (acc >= DT && n < 6) { tick(); acc -= DT; n++; }
   if (n === 6) acc = 0;
