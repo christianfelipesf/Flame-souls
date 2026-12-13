@@ -10,7 +10,7 @@ const CFG = {
   },
   base: EGUARD, moves: ENEMY_MOVES,
   radius: 0.55, hurt: { r: 0.42, y0: 0.3, y1: 2.1 },
-  hp: 1100, stamina: 120, poise: 62, regen: 30, stride: 0.75,
+  hp: 1100, stamina: 120, poise: 62, regen: 30, stride: 0.75, stepSfx: 'stepHeavy',
 };
 
 export class Enemy extends Character {
@@ -55,6 +55,7 @@ export class Enemy extends Character {
         const r = Math.random();
         ok = r < 0.5 ? this.pick('sweep') : r < 0.8 ? this.pick('slam') : this.pick('thrust');
       } else if (d < 5.2 && Math.random() < 0.03) ok = this.pick('thrust');
+      else if (d > 4.5 && d < 7.5 && Math.random() < 0.012) ok = this.pick('leap'); // salta para fechar a distância
       if (!ok && this.stamina < 45) this.cooldown = 30; // sem fôlego: recua e espera
       if (ok) return;
     }

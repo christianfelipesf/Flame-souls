@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { segSegDist2, angleDiff, DEG } from './util.js';
 
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c0 = new THREE.Vector3(), c1 = new THREE.Vector3();
-const hitPt = new THREE.Vector3();
+const hitPt = new THREE.Vector3(), sprayDir = new THREE.Vector3();
 const SUB = 5;
 
 export class Combat {
@@ -80,27 +80,29 @@ export class Combat {
 
     // DANO
     const counter = t.state === 'action' && t.move.type === 'attack' && !t.hyperArmor ? 1.15 : 1; // contra-ataque
-    t.hp -= m.dmg * counter;
-    t.poise -= m.poise * (t.hyperArmor ? 0.5 : 1);
+    const dmg = Math.round(m.dmg * counter * att.dmgMul);
+    t.hp -= dmg; g.ui.damage(t, dmg);
+    t.poise -= m.poise * att.poiseMul * (t.hyperArmor ? 0.5 : 1);
     t.poiseTimer = 0;
     att.freeze = t.freeze = m.hitstop || 5;
-    g.fx.burst(hitPt, 0x8a0e0e, 12, 3.5);
+    sprayDir.set(t.pos.x - att.pos.x, 0.5, t.pos.z - att.pos.z).normalize();
+    g.fx.burst(hitPt, 0x6e0a0a, 22, 4, sprayDir);
     g.sfx.play(m.poise >= 60 ? 'hitHeavy' : 'hit');
     g.shake(m.shake || 0.05);
     if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); return; }
     if (t.poise <= 0) {
       t.poise = t.maxPoise;
       t.facing = t.angleTo(att);
-      t.startAction(m.poise >= 60 ? 'staggerHeavy' : 'stagger');
+      t.startAction(m.poise * att.poiseMul >= 60 ? 'staggerHeavy' : 'stagger');
     }
     // poise segurou: sem reação (armadura absorve) — o golpe continua
   }
 
   onEvent(ch, type) {
     const g = this.game;
-    if (type === 'riposteHit') {
-      const e = g.enemy;
-      e.hp -= 380;
+    if (type === 'riposteHit' || type === 'backstabHit') {
+      const e = g.enemy, dmg = Math.round((type === 'riposteHit' ? 380 : 330) * ch.dmgMul);
+      e.hp -= dmg; g.ui.damage(e, dmg);
       ch.freeze = e.freeze = 10;
       g.fx.burst(hitPt.copy(ch.bladeB), 0x8a0e0e, 24, 4);
       g.sfx.play('hitHeavy'); g.shake(0.25);

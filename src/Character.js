@@ -49,8 +49,11 @@ export class Character {
   get invuln() { return !!(this.move && this.move.invuln); }
   get parryActive() { return this.move && this.inWin(this.move.parry); }
   get hitboxActive() { return this.move && this.inWin(this.move.active); }
+  get shieldReady() { return !!this.cfg.rig.shield; }
+  get dmgMul() { return 1; }
+  get poiseMul() { return 1; }
   get isBlocking() {
-    if (!this.cfg.rig.shield || this.blockW < 0.5) return false;
+    if (!this.shieldReady || this.blockW < 0.5) return false;
     return this.state === 'free' ? this.blocking : !!(this.move && this.move.keepBlock);
   }
 
@@ -81,7 +84,7 @@ export class Character {
 
   die() {
     this.hp = 0;
-    if (this.moveName === 'riposted') this.pendingDeath = true;
+    if (this.moveName === 'riposted' || this.moveName === 'backstabbed') this.pendingDeath = this.moveName === 'riposted' ? 'deathDown' : 'deathFront';
     else this.startAction('death');
   }
 
@@ -113,7 +116,7 @@ export class Character {
     const dir = mv.useDir ? this.moveDir : this.facing;
     this.vel.set(Math.sin(dir) * sp, 0, Math.cos(dir) * sp);
     if (this.f >= mv.frames) {
-      if (this.pendingDeath) { this.pendingDeath = false; this.startAction('deathDown'); }
+      if (this.pendingDeath) { const d = this.pendingDeath; this.pendingDeath = false; this.startAction(d); }
       else if (mv.hold) { this.f = mv.frames; this.vel.set(0, 0, 0); }
       else this.endAction();
     }
@@ -127,7 +130,7 @@ export class Character {
       this.stamina = Math.min(this.maxStamina, this.stamina + this.cfg.regen * DT * k);
     }
     if (++this.poiseTimer > 200) this.poise = this.maxPoise;
-    const wantBlock = this.cfg.rig.shield && ((this.state === 'free' && this.blocking) || (this.move && this.move.keepBlock));
+    const wantBlock = this.shieldReady && ((this.state === 'free' && this.blocking) || (this.move && this.move.keepBlock));
     this.blockW = clamp(this.blockW + (wantBlock ? 1 / 5 : -1 / 7), 0, 1);
   }
 
@@ -147,7 +150,9 @@ export class Character {
     const fwd = (this.vel.x * sf + this.vel.z * cf) / Math.max(s, 0.01);
     const side = (this.vel.x * cf - this.vel.z * sf) / Math.max(s, 0.01);
     const w = clamp(s / 1.2, 0, 1);
+    const before = Math.floor(this.walkPhase / Math.PI);
     this.walkPhase += DT * (3.2 + s * 1.55) * w;
+    if (w > 0.5 && Math.floor(this.walkPhase / Math.PI) !== before) this.game.sfx.play(this.cfg.stepSfx || 'step');
     const ph = this.walkPhase;
     const A = clamp(s / 3.6, 0, 1.25) * 34 * this.cfg.stride;
     const sn = Math.sin(ph), cs = Math.cos(ph);

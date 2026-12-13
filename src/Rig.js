@@ -57,6 +57,7 @@ export class Rig {
     };
     this.legR = mkLeg(-1); this.legL = mkLeg(1);
     this.cloth = []; // painéis de pano que balançam {mesh, kind}
+    this.twoHand = false;
     buildModel(this, o);
   }
 
@@ -103,7 +104,15 @@ export class Rig {
     L.knee.rotation.x = p.kL * D + 2 * al;
     L.foot.rotation.x = -(p.hLx + p.kL) * D * 0.5 - al;
     this._arm(this.shR, p.rAz, p.rEl, p.rRe, POLE_R, this.uR, this.fR, this.handR, p.bY, p.bP, p.bR);
-    this._arm(this.shL, p.lAz, p.lEl, p.lRe, POLE_L, this.uL, this.fL, this.handL, p.sY, p.sP, p.sR);
+    if (this.twoHand) {
+      // mão esquerda segura o cabo logo abaixo da direita
+      _v.set(0, 0, -0.1).applyQuaternion(this.handR.quaternion).add(this.handR.position).sub(this.shL);
+      const len = _v.length();
+      this._arm(this.shL, Math.atan2(_v.x, _v.z) / D, Math.asin(clamp(_v.y / len, -1, 1)) / D, len / (this.ua + this.fa), POLE_L, this.uL, this.fL, this.handL, 0, 0, 0);
+      this.handL.quaternion.copy(this.handR.quaternion);
+    } else {
+      this._arm(this.shL, p.lAz, p.lEl, p.lRe, POLE_L, this.uL, this.fL, this.handL, p.sY, p.sP, p.sR);
+    }
     // pano: frente acompanha a perna mais à frente, trás a mais atrás; capa pende na vertical
     const fwdLeg = Math.min(p.hRx, p.hLx) * D - al, backLeg = Math.max(p.hRx, p.hLx) * D;
     const lean = (p.sp + p.chP + p.pP) * D;

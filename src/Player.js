@@ -18,9 +18,25 @@ export class Player extends Character {
     this.lockOn = false;
     this.sprintBlocked = false;
     this.wish = { x: 0, z: 0, mag: 0 };
+    this.twoHand = false;
   }
 
-  reset(x, z, f) { super.reset(x, z, f); this.lockOn = false; }
+  reset(x, z, f) { super.reset(x, z, f); this.lockOn = false; this.setTwoHand(false); }
+
+  // empunhar com as duas mãos: mais dano e poise, sem escudo
+  setTwoHand(on) {
+    this.twoHand = on;
+    if (this.rig) { this.rig.twoHand = on; this.rig.shieldHand.visible = !on; this.rig.shieldBack.visible = on; }
+    this.startBlend(10);
+  }
+  get shieldReady() { return !this.twoHand; }
+  get dmgMul() { return this.twoHand ? 1.35 : 1; }
+  get poiseMul() { return this.twoHand ? 1.4 : 1; }
+
+  freePose(dst) {
+    super.freePose(dst);
+    if (this.twoHand && !this.sprinting) { dst.rAz = -14; dst.rEl = -30; dst.rRe = 0.6; dst.bY = 2; dst.bP = 44; dst.chY = 4; }
+  }
 
   get target() { const e = this.game.enemy; return e && !e.dead ? e : null; }
 
@@ -38,6 +54,13 @@ export class Player extends Character {
     return Math.abs(angleDiff(this.facing, this.angleTo(e))) < 60 * DEG;
   }
 
+  canBackstab() {
+    const e = this.target;
+    if (!e || e.invuln || this.distTo(e) > 1.8) return false;
+    const behind = Math.abs(angleDiff(e.facing, e.angleTo(this))) > 125 * DEG;
+    return behind && Math.abs(angleDiff(this.facing, this.angleTo(e))) < 45 * DEG;
+  }
+
   tryAction(e) {
     if (this.dead) return false;
     if (this.stamina <= 0) return false; // sem stamina: nada acontece (vulnerável)
@@ -52,7 +75,18 @@ export class Player extends Character {
         en.startAction('riposted');
         return true;
       }
-      this.startAction(prev === 'light1' ? 'light2' : 'light1');
+      if (this.canBackstab()) {
+        const en = this.target;
+        this.facing = this.angleTo(en);
+        this.startAction('backstab');
+        en.pos.set(this.pos.x + Math.sin(this.facing) * 1.0, 0, this.pos.z + Math.cos(this.facing) * 1.0);
+        en.facing = this.facing;
+        en.startAction('backstabbed');
+        return true;
+      }
+      if (prev === 'roll') this.startAction('rollAttack');
+      else if (this.state === 'free' && this.sprinting) this.startAction('runAttack');
+      else this.startAction(prev === 'light1' || prev === 'rollAttack' ? 'light2' : 'light1');
     } else if (e === 'heavy') {
       this.startAction('heavy');
     } else if (e === 'roll') {
@@ -62,6 +96,7 @@ export class Player extends Character {
         this.startAction('roll', { dir: d });
       } else this.startAction('backstep');
     } else if (e === 'parry') {
+      if (this.twoHand) return false;
       this.startAction('parry');
     }
     return true;
@@ -73,8 +108,9 @@ export class Player extends Character {
     if (inp.has('lock')) this.lockOn = !this.lockOn && !!this.target && this.distTo(this.target) < 18;
     if (this.lockOn && !this.target) this.lockOn = false;
     if (this.dead) { this.vel.multiplyScalar(0.8); return; }
+    if (inp.has('twohand') && this.state === 'free') this.setTwoHand(!this.twoHand);
 
-    this.blocking = inp.block && !this.sprinting;
+    this.blocking = inp.block && !this.sprinting && !this.twoHand;
     for (const e of ['light', 'heavy', 'roll', 'parry']) {
       if (!inp.has(e)) continue;
       if (this.state === 'free') this.tryAction(e);
