@@ -181,6 +181,8 @@ export class Character {
       this.blendT++;
       lerpPose(this.out, this.from, this.tgt, EASE.io(this.blendT / this.blendDur));
     } else copyPose(this.out, this.tgt);
+    const spd = Math.hypot(this.vel.x, this.vel.z);
+    for (const c of this.rig.cloth) if (c.kind === 'cape') c.sway += (Math.min(0.6, spd * 0.1) - c.sway) * 0.08;
     this.rig.apply(this.out);
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y = this.facing;

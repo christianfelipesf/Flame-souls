@@ -15,6 +15,8 @@ const mobile = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 document.getElementById('app').appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 80);
 addEventListener('resize', () => {
@@ -27,7 +29,7 @@ const game = {
   onEvent: (ch, type) => game.combat.onEvent(ch, type),
   shake: (a) => game.cam.shake(a),
 };
-buildArena(game.scene);
+const arenaTick = buildArena(game.scene, renderer);
 game.sfx = new Sfx();
 game.input = new InputManager(renderer.domElement);
 game.cam = new CameraRig(camera);
@@ -100,6 +102,7 @@ function frame(now) {
   game.cam.update(dt, game.player, game.enemy, game.input.consumeLook(), game.player.lockOn && !game.enemy.dead);
   game.fx.debug([game.player, game.enemy], game.debug);
   game.ui.update(game, camera);
+  arenaTick(now / 1000);
   renderer.render(game.scene, camera);
 }
 requestAnimationFrame(frame);

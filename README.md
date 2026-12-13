@@ -1,9 +1,16 @@
 # Flame Souls — protótipo de combate
 
-Protótipo de combate corpo a corpo 3D em Three.js inspirado no estilo soulslike: peso, timing,
-stamina, rolagem com i-frames e compromisso das ações. Gráficos low-poly mínimos, roda leve no mobile.
+Protótipo de combate corpo a corpo 3D em Three.js no estilo soulslike: peso, timing,
+stamina, rolagem com i-frames e compromisso das ações. Cavaleiros de armadura de placas com metal
+PBR e sombreamento suave, sala de pedra iluminada por tochas. Sem sombras dinâmicas nem
+pós-processamento, para rodar leve no mobile.
 
-## Rodar
+## GitHub Pages
+
+O projeto é 100% estático (sem build). Em **Settings → Pages**, escolha *Deploy from a branch*,
+branch `main`, pasta `/ (root)`. O arquivo `.nojekyll` evita processamento pelo Jekyll.
+
+## Rodar localmente
 
 Precisa de um servidor estático (módulos ES6 não carregam via `file://`):
 
@@ -54,7 +61,8 @@ Rolar (segurar = correr) / Escudo / Aparar / Lock.
 ```
 index.html        HUD, controles de toque, importmap
 index.js          loop de passo fixo, montagem da cena
-src/Rig.js        humanoide low-poly procedural (pernas FK, braços IK)
+src/Rig.js        esqueleto (pernas FK, braços IK)
+src/Models.js     armaduras, arma e escudo gerados em código (texturas em canvas)
 src/Pose.js       formato de pose e interpolação de keyframes
 src/Moves.js      dados de golpes, reações e poses
 src/Character.js  base: ações por frame, stamina, poise, blending, locomoção

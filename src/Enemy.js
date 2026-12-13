@@ -5,9 +5,8 @@ import { DEG, angleDiff } from './util.js';
 
 const CFG = {
   rig: {
-    scale: 1.28, bulk: 1.15, shield: false, head: 'hood',
-    colors: { armor: 0x5b4d42, cloth: 0x2f2b26, dark: 0x1f1c1a, metal: 0x6e665c, accent: 0x3b2a22, blade: 0x8d8478 },
-    weapon: { type: 'cleaver', len: 1.25, width: 0.17, guard: 0.13, cross: 0.26 },
+    style: 'hollow', scale: 1.28, bulk: 1.15, shield: false,
+    weapon: { type: 'cleaver', len: 1.25, width: 0.2, guard: 0.13, cross: 0.24 },
   },
   base: EGUARD, moves: ENEMY_MOVES,
   radius: 0.55, hurt: { r: 0.42, y0: 0.3, y1: 2.1 },

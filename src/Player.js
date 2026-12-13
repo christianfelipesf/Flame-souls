@@ -4,9 +4,8 @@ import { DT, DEG, angleDiff } from './util.js';
 
 const CFG = {
   rig: {
-    scale: 1, bulk: 1, shield: true, head: 'helm',
-    colors: { armor: 0x7c8088, cloth: 0x4a3a2c, dark: 0x2d2d33, metal: 0x9aa0a6, accent: 0x6b2b22, blade: 0xc9ccd0, shield: 0x5a4430 },
-    weapon: { type: 'sword', len: 0.92, width: 0.06, guard: 0.1, cross: 0.22 },
+    style: 'knight', scale: 1, bulk: 1, shield: true,
+    weapon: { type: 'sword', len: 0.92, width: 0.055, guard: 0.1, cross: 0.2 },
   },
   base: PGUARD, blockPose: PBLOCK, moves: PLAYER_MOVES,
   radius: 0.38, hurt: { r: 0.3, y0: 0.25, y1: 1.65 },
