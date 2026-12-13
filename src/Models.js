@@ -342,8 +342,10 @@ export function buildModel(rig, o) {
     add(H, new THREE.TorusGeometry(0.05, 0.012, 4, 10), M.leather, [0, 0, w.len - w.width * 1.9]);
   } else {
     rig.hiltZ = w.guard + 0.02; rig.tipZ = w.guard + w.len;
-    add(H, cyl(0.02, 0.022, w.guard * 2 + 0.04, 8), M.leather, [0, 0, 0], [Math.PI / 2, 0, 0]);
-    add(H, sphere(0.034, 10, 8), M.trim, [0, 0, -w.guard - 0.03], [0, 0, 0], [1, 1, 1.3]);
+    // cabo: de -grip (atrás) até a guarda; espada de mão e meia tem cabo longo para a segunda mão
+    const back = w.grip || w.guard + 0.02, front = w.guard + 0.02;
+    add(H, cyl(0.02, 0.022, back + front, 8), M.leather, [0, 0, (front - back) / 2], [Math.PI / 2, 0, 0]);
+    add(H, sphere(0.034, 10, 8), M.trim, [0, 0, -back - 0.02], [0, 0, 0], [1, 1, 1.3]);
     add(H, new THREE.CapsuleGeometry(0.018, w.cross, 3, 8), M.trim, [0, 0, w.guard], [0, 0, Math.PI / 2]);
     add(H, sphere(0.028, 8, 6), M.trim, [0, 0, w.guard], [0, 0, 0], [1, 0.8, 1.3]);
     add(H, bladeGeo(w.len, w.width, w.guard, w.type === 'cleaver'), M.blade);

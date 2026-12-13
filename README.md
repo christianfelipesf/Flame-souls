@@ -86,7 +86,7 @@ Three.js vem via importmap (jsDelivr).
 | E (segurar) | levantar escudo |
 | F | aparar (parry) → ataque leve no inimigo atordoado = riposte |
 | Q / Tab | lock-on |
-| Y / 2 | empunhar com as duas mãos (mais dano e poise, sem escudo) |
+| Y / 2 | empunhar com as duas mãos (+12% dano, +20% poise, golpes gastam 20% mais stamina; sem escudo nem aparar) |
 | atrás do inimigo + leve | backstab |
 | leve logo após rolar / correndo | ataque de rolagem / ataque de corrida |
 | Mouse / setas | câmera |
