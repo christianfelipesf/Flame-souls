@@ -371,8 +371,8 @@ export class World {
     S.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     S.environmentIntensity = 0.26;
     S.background = new THREE.Color(0xa49a90);
-    // névoa da cor do horizonte: os picos desbotam com a distância
-    S.fog = new THREE.Fog(0xa89e94, 45, 400);
+    // névoa longa da cor do horizonte: a cordilheira desbota com a distância (perspectiva aérea)
+    S.fog = new THREE.Fog(0xa89e94, 70, 950);
   }
 
   // ------------------------------------------------------------------ paisagem
@@ -385,6 +385,7 @@ export class World {
       const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
       return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
     };
+    const ridged = (x, y, o = 5) => { let v = 0, a = 0.5, f = 1, w = 1; for (let i = 0; i < o; i++) { let n = 1 - Math.abs(vnoise(x * f, y * f) * 2 - 1); n *= n * w; w = Math.min(1, n * 1.6); v += a * n; f *= 2.1; a *= 0.5; } return v; };
     const fbm = (x, y, o = 5) => { let v = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { v += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; } return v; };
     const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
     const rockA = new THREE.Color(0x3f3c39), rockB = new THREE.Color(0x67615a), snow = new THREE.Color(0xf2f5fa), tmp = new THREE.Color();
@@ -412,18 +413,37 @@ export class World {
       m.position.set(CX, 0, CZ); S.add(m);
     }
 
-    // picos nevados ao redor (os mesmos de antes)
-    {
-      const rockM = new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 1, flatShading: true });
-      const snowM = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: 0.9, flatShading: true });
-      let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2 + rnd() * 0.3, d = 170 + rnd() * 140, h = 70 + rnd() * 110, r = 50 + rnd() * 50;
-        const x = CX + Math.sin(a) * (d + 20), z = CZ + Math.cos(a) * (d + 20), y = -140;
-        const m = new THREE.Mesh(new THREE.ConeGeometry(r, h + 140, 7), rockM); m.position.set(x, y + (h + 140) / 2, z); m.rotation.y = rnd() * 3; S.add(m);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, (h + 140) * 0.32, 7), snowM); cap.position.set(x, y + (h + 140) * 0.84 + 0.5, z); cap.rotation.y = m.rotation.y; S.add(cap);
+    // cordilheira: anel de relevo (cristas com neve acima de certa altura e onde a encosta é suave)
+    const ring = (r0, r1, nt, nr, base, amp, seed, snowLine) => {
+      const pos = [], idx = [];
+      for (let j = 0; j <= nr; j++) {
+        const r = r0 + (r1 - r0) * (j / nr) ** 1.2;
+        for (let i = 0; i <= nt; i++) {
+          const th = (i / nt) * Math.PI * 2, cx = Math.cos(th), cz = Math.sin(th);
+          const env = sstep(r0, r0 + (r1 - r0) * 0.3, r) * (1 - 0.55 * sstep(r0 + (r1 - r0) * 0.75, r1, r));
+          const big = fbm(cx * 2.2 + seed, cz * 2.2 + r * 0.004, 3);
+          const h = env * (ridged(cx * r * 0.0042 + seed, cz * r * 0.0042, 6) * 0.8 + big * 0.55) * amp;
+          pos.push(CX + cx * r, base + h, CZ + cz * r);
+        }
       }
-    }
+      for (let j = 0; j < nr; j++) for (let i = 0; i < nt; i++) {
+        const a = j * (nt + 1) + i, b = a + 1, c = a + nt + 1, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const N = g.attributes.normal, col = new Float32Array(pos.length);
+      for (let k = 0; k < pos.length / 3; k++) {
+        const y = pos[k * 3 + 1], ny = N.getY(k);
+        const sn = sstep(snowLine - 15, snowLine + 15, y + (hash(k, seed) - 0.5) * 18) * sstep(0.25, 0.55, ny);
+        tmp.copy(rockA).lerp(rockB, hash(k * 0.37, 3) * 0.6).lerp(snow, sn);
+        col.set([tmp.r, tmp.g, tmp.b], k * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
+    };
+    ring(250, 640, 240, 44, -110, 250, 3.1, 25);  // cordilheira próxima
+    ring(680, 900, 160, 14, -90, 380, 8.7, 70);   // picos distantes (quase só silhueta na névoa)
 
     // mar de nuvens lá embaixo (o castelo fica acima delas)
     this.cloudMat = new THREE.ShaderMaterial({
