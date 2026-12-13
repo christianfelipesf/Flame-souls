@@ -24,6 +24,8 @@ export class UI {
     return m;
   }
   // vinheta vermelha ao ser ferido; fica pulsando com a vida baixa
+  heal(n) { const el = this.healEl ??= $('healTxt'); el.textContent = '+' + n; el.style.left = Math.min(98, this.game ? this.game.player.hp / this.game.player.maxHp * 100 : 50) + '%'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+  burn(k) { const el = this.burnEl ??= $('burn'); if (this._burn !== k) { this._burn = k; el.style.opacity = k * 0.9; } }
   bloodFlash(a) { this.hurtT = 1; this.hurtA = 0.5 + a * 0.5; }
   damage(t, n) {
     if (t.isEnemy && t !== this.game?.bossFight) { const m = this.mini(t); m.t = 300; return; }

@@ -26,6 +26,11 @@
   .mini > div { height: 100%; background: #8e1a16; }
   #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s;
     background: radial-gradient(ellipse at center, transparent 45%, rgba(110,0,0,.55) 100%); }
+  #burn { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center 70%, transparent 40%, rgba(255,110,20,.45) 100%); }
+  #healTxt { position: absolute; left: 0; top: -2px; transform: translateX(8px); color: #d8f0a0; font-size: 15px; opacity: 0; text-shadow: 0 0 6px #000; }
+  #healTxt.show { animation: hl 1.6s ease-out; }
+  @keyframes hl { 0% { opacity: 1; transform: translate(8px, 0); } 100% { opacity: 0; transform: translate(8px, -18px); } }
   #reticle { position: fixed; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; display: none; pointer-events: none;
     background: radial-gradient(#fff 0 25%, rgba(255,255,255,.4) 35%, transparent 70%); }
   #msg { position: fixed; top: 40%; width: 100%; text-align: center; font-size: clamp(36px, 7vw, 80px); letter-spacing: 6px;
@@ -76,11 +81,12 @@
 <div id="touchzone"></div>
 
 <div id="hud">
-  <div class="bar"><div id="hpGhost"></div><div id="hp"></div></div>
+  <div class="bar"><div id="hpGhost"></div><div id="hp"></div><span id="healTxt"></span></div>
   <div class="bar st"><div id="st"></div></div>
 </div>
 <div id="boss"><div class="name"><span id="bname">Cavaleiro Carcomido</span><span id="edmg"></span></div><div class="bar"><div id="ehpGhost"></div><div id="ehp"></div></div></div>
 <div id="hurt"></div>
+<div id="burn"></div>
 <div id="reticle"></div>
 <div id="flash"></div>
 <div id="msg"></div><div id="sub"></div>

@@ -23,12 +23,30 @@ export class Effects {
     const dm = new THREE.MeshStandardMaterial({ map: bt, transparent: true, depthWrite: false, roughness: 0.25, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
     const dg = new THREE.PlaneGeometry(1, 1); dg.rotateX(-Math.PI / 2);
     this.decals = [];
-    for (let k = 0; k < 70; k++) { const m = new THREE.Mesh(dg, dm); m.visible = false; m.renderOrder = 1; scene.add(m); this.decals.push(m); }
+    for (let k = 0; k < 150; k++) { const m = new THREE.Mesh(dg, dm); m.visible = false; m.renderOrder = 1; scene.add(m); this.decals.push(m); }
     this.di = 0;
     // anel da onda de choque
     this.rings = [];
     const rm = () => new THREE.MeshBasicMaterial({ color: 0xcbbfa8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), rm()); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); this.rings.push({ m, t: 0, r: 1 }); }
+    // brasas/faíscas/fagulhas de cura: um único Points com mistura aditiva (uma chamada de desenho)
+    const N = 360;
+    this.eN = N; this.eI = 0;
+    this.eVel = new Float32Array(N * 3); this.eLife = new Float32Array(N); this.eMax = new Float32Array(N);
+    this.eBase = new Float32Array(N * 3);
+    const eg = new THREE.BufferGeometry();
+    const ep = new Float32Array(N * 3).fill(-999);
+    eg.setAttribute('position', new THREE.BufferAttribute(ep, 3));
+    eg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+    const sc = document.createElement('canvas'); sc.width = sc.height = 32;
+    const sg = sc.getContext('2d'), gr = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    sg.fillStyle = gr; sg.fillRect(0, 0, 32, 32);
+    this.embers = new THREE.Points(eg, new THREE.PointsMaterial({ size: 0.11, map: new THREE.CanvasTexture(sc), vertexColors: true,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+    this.embers.frustumCulled = false;
+    scene.add(this.embers);
+    this._c = new THREE.Color();
     // debug
     const lm = new THREE.LineBasicMaterial({ color: 0x00ff88, depthTest: false });
     this.dbg = new THREE.LineSegments(new THREE.BufferGeometry(), lm);
@@ -41,6 +59,39 @@ export class Effects {
     m.position.set(x, 0.006 + (this.di % 20) * 0.0004, z);
     m.rotation.y = Math.random() * 6.28; m.scale.set(size, 1, size * (0.7 + Math.random() * 0.5));
     m.visible = true;
+  }
+  // fagulha que sobe (fogo, brasas, cura): vel em m/s, vida em frames
+  ember(x, y, z, vx, vy, vz, color, life) {
+    const i = this.eI++ % this.eN, P = this.embers.geometry.attributes.position.array, C = this.embers.geometry.attributes.color.array;
+    P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+    this.eVel[i * 3] = vx; this.eVel[i * 3 + 1] = vy; this.eVel[i * 3 + 2] = vz;
+    this._c.setHex(color);
+    this.eBase[i * 3] = this._c.r; this.eBase[i * 3 + 1] = this._c.g; this.eBase[i * 3 + 2] = this._c.b;
+    C[i * 3] = this._c.r; C[i * 3 + 1] = this._c.g; C[i * 3 + 2] = this._c.b;
+    this.eLife[i] = this.eMax[i] = life;
+  }
+  // brilho de cura subindo em volta de alguém
+  heal(pos, n = 26) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * 6.28, r = 0.25 + Math.random() * 0.35;
+      this.ember(pos.x + Math.cos(a) * r, 0.1 + Math.random() * 1.4, pos.z + Math.sin(a) * r, 0, 0.8 + Math.random() * 1.2, 0, Math.random() < 0.5 ? 0xffd37a : 0xc8ff9a, 50 + Math.random() * 40);
+    }
+  }
+  stepEmbers() {
+    const P = this.embers.geometry.attributes.position.array, C = this.embers.geometry.attributes.color.array, V = this.eVel;
+    let any = false;
+    for (let i = 0; i < this.eN; i++) {
+      if (this.eLife[i] <= 0) continue;
+      any = true;
+      const l = --this.eLife[i];
+      if (l <= 0) { P[i * 3 + 1] = -999; continue; }
+      V[i * 3] += (Math.random() - 0.5) * 0.25; V[i * 3 + 2] += (Math.random() - 0.5) * 0.25; // tremula no ar quente
+      P[i * 3] += V[i * 3] * DT; P[i * 3 + 1] += V[i * 3 + 1] * DT; P[i * 3 + 2] += V[i * 3 + 2] * DT;
+      const k = Math.min(1, l / (this.eMax[i] * 0.6));
+      C[i * 3] = this.eBase[i * 3] * k; C[i * 3 + 1] = this.eBase[i * 3 + 1] * k * k; C[i * 3 + 2] = this.eBase[i * 3 + 2] * k * k;
+    }
+    if (any || this._eAny) { this.embers.geometry.attributes.position.needsUpdate = true; this.embers.geometry.attributes.color.needsUpdate = true; }
+    this._eAny = any;
   }
   clearDecals() { for (const m of this.decals) m.visible = false; }
   ring(pos, r) {
@@ -61,6 +112,7 @@ export class Effects {
   }
   step() {
     this.stepRings();
+    this.stepEmbers();
     for (const p of this.pool) {
       if (p.life <= 0) continue;
       p.life--; p.v.y -= 9.8 * DT; p.m.position.addScaledVector(p.v, DT);

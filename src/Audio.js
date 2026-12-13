@@ -5,7 +5,12 @@ export class Sfx {
     if (this.ctx) { this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    this.ctx = new AC();
+    // celular: buffer de áudio maior (menos estalos/travadas quando o processador está ocupado)
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    try { this.ctx = new AC({ latencyHint: mobile ? 'playback' : 'interactive' }); } catch { this.ctx = new AC(); }
+    this.mobile = mobile;
+    // aba escondida: pausa o áudio; ao voltar, retoma
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.ctx.suspend(); else this.ctx.resume(); });
     const len = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, len, len);
     const d = this.noise.getChannelData(0);
@@ -52,6 +57,16 @@ export class Sfx {
       case 'roar': this._tone(t, 1.1, 'sawtooth', 90, 55, 0.25); this._noise(t, 1.0, 'lowpass', 700, 200, 0.4); break;
       case 'fog': this._tone(t, 1.2, 'sine', 440, 660, 0.08); this._tone(t, 1.2, 'sine', 330, 495, 0.06); break;
       case 'death': this._tone(t, 1.2, 'sine', 70, 30, 0.6); break;
+      case 'burn': this._noise(t, 0.25, 'bandpass', 1400, 700, 0.18, 1.2); this._noise(t, 0.2, 'lowpass', 500, 200, 0.2); break;
+      case 'ignite': this._noise(t, 0.6, 'lowpass', 300, 2400, 0.35); this._tone(t, 0.4, 'sine', 60, 40, 0.3); break;
+      case 'heal': this._tone(t, 0.7, 'sine', 523, 784, 0.08); this._tone(t + 0.08, 0.8, 'sine', 659, 988, 0.06); this._tone(t + 0.16, 0.9, 'triangle', 784, 1175, 0.04); break;
+      case 'rattle': for (let i = 0; i < 7; i++) this._noise(t + i * 0.045 + Math.random() * 0.02, 0.05, 'bandpass', 2400 + Math.random() * 1500, 1500, 0.22, 4); break;
+      case 'growl': this._tone(t, 1.4, 'sawtooth', 62, 48, 0.2); this._tone(t, 1.4, 'sawtooth', 65, 50, 0.15); this._noise(t, 1.3, 'bandpass', 380, 220, 0.3, 2); break;
+      case 'scrape': this._noise(t, 0.5, 'bandpass', 3200, 5200, 0.12, 6); this._tone(t, 0.5, 'triangle', 1900, 2300, 0.03); break;
+      case 'clang': this._tone(t, 0.9, 'triangle', 1480, 1450, 0.14); this._tone(t, 0.7, 'sine', 2210, 2190, 0.08); this._noise(t, 0.05, 'highpass', 5000, 4000, 0.3); break;
+      case 'heart': this._tone(t, 0.12, 'sine', 62, 40, 0.5); this._tone(t + 0.2, 0.14, 'sine', 58, 38, 0.38); break;
+      case 'drag': this._noise(t, 0.18, 'bandpass', 2600, 1800, 0.08, 3); break;
+      case 'jet': this._noise(t, 1.1, 'bandpass', 600, 1600, 0.4, 0.8); this._noise(t, 1.1, 'lowpass', 300, 200, 0.4); break;
     }
   }
 }

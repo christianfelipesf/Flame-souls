@@ -26,6 +26,15 @@ const GIANT = { // "Gigante da Muralha" — Dó menor, 74 bpm, pesado
   heavy: true,
 };
 
+const DUEL = { // "Duelista do Balde" — Mi menor, 118 bpm: rápido, nervoso, cordas em semicolcheias
+  bpm: 118,
+  chords: [
+    [[52, 55, 59, 64], 40], [[52, 55, 59, 64], 40], [[48, 52, 55, 60], 36], [[50, 54, 57, 62], 38],
+    [[52, 55, 59, 64], 40], [[47, 51, 54, 59], 35], [[48, 52, 55, 60], 36], [[47, 51, 54, 59], 35],
+  ],
+  ost: [0, 7, 12, 7, 0, 7, 13, 12],
+};
+
 const SKEL = { // "Ossos do Pátio" — Lá frígio, 104 bpm: cravo seco, estalos de osso, coral grave
   bpm: 104,
   chords: [
@@ -55,9 +64,12 @@ export class Music {
     const c = this.sfx.ctx;
     if (!c || this.ctx) return;
     this.ctx = c;
+    // celular: menos vozes por nota, reverberação mais curta e agendamento com folga maior
+    // (a música não "engasga" quando um quadro do jogo demora)
+    this.lite = !!this.sfx.mobile;
     this.master = c.createGain(); this.master.gain.value = 0.32; this.master.connect(c.destination);
     // reverberação de salão de pedra (resposta ao impulso gerada)
-    const len = c.sampleRate * 3.2, ir = c.createBuffer(2, len, c.sampleRate);
+    const len = Math.round(c.sampleRate * (this.lite ? 1.9 : 3.2)), ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const d = ir.getChannelData(ch);
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
@@ -68,7 +80,7 @@ export class Music {
     this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(this.master); this.bus.connect(this.verb);
     this.amb = c.createGain(); this.amb.gain.value = 0; this.amb.connect(this.master);
     this._wind();
-    this.timer = setInterval(() => this._schedule(), 60);
+    this.timer = setInterval(() => this._schedule(), 50);
   }
 
   // ------------------------------------------------------------------ instrumentos
@@ -80,24 +92,27 @@ export class Music {
   }
   choir(t, notes, dur, vol, out = this.bus) {
     const c = this.ctx;
-    const g = c.createGain(); this._env(g, t, 0.7, vol, dur, 1.4);
+    const g = c.createGain(); this._env(g, t, 0.7, vol * (this.lite ? 1.22 : 1), dur, 1.4);
     // formantes de "ah": dois picos de ressonância como uma voz humana
     const f1 = c.createBiquadFilter(); f1.type = 'peaking'; f1.frequency.value = 720; f1.Q.value = 2.5; f1.gain.value = 11;
     const f2 = c.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 1150; f2.Q.value = 3; f2.gain.value = 8;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
     f1.connect(f2); f2.connect(lp); lp.connect(g); g.connect(out);
-    for (const m of notes) for (const det of [-9, 0, 8]) {
+    // um só vibrato por acorde (antes era um oscilador extra por voz)
+    const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 4.6 + Math.random(); vg.gain.value = 5;
+    vib.connect(vg); vib.start(t); vib.stop(t + dur + 1.6);
+    const dets = this.lite ? [-8, 7] : [-9, 0, 8];
+    for (const m of notes) for (const det of dets) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det + (Math.random() - 0.5) * 6;
-      const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 4.6 + Math.random(); vg.gain.value = 5;
-      vib.connect(vg); vg.connect(o.detune);
-      o.connect(f1); o.start(t); o.stop(t + dur + 1.6); vib.start(t); vib.stop(t + dur + 1.6);
+      vg.connect(o.detune);
+      o.connect(f1); o.start(t); o.stop(t + dur + 1.6);
     }
   }
   strings(t, m, dur, vol) {
     const c = this.ctx, g = c.createGain(); this._env(g, t, 0.012, vol, dur * 0.6, 0.18);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700 + this.intensity * 2600; lp.Q.value = 0.7; // mais brilho com a tensão
     lp.connect(g); g.connect(this.bus);
-    for (const det of [-6, 7]) {
+    for (const det of this.lite ? [0] : [-6, 7]) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det;
       o.connect(lp); o.start(t); o.stop(t + dur + 0.3);
     }
@@ -107,7 +122,7 @@ export class Music {
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2;
     lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(1900, t + 0.12); lp.frequency.exponentialRampToValueAtTime(900, t + dur);
     lp.connect(g); g.connect(this.bus);
-    for (const [k, det] of [[1, -5], [1, 5], [0.5, 0]]) {
+    for (const [k, det] of this.lite ? [[1, 0], [0.5, 0]] : [[1, -5], [1, 5], [0.5, 0]]) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m) * k; o.detune.value = det;
       o.connect(lp); o.start(t); o.stop(t + dur + 0.5);
     }
@@ -176,7 +191,7 @@ export class Music {
     if (!this.ctx) return;
     if (this.cur && this.cur.name === name) return;
     const c = this.ctx, t = c.currentTime;
-    const song = name === 'giant' ? GIANT : name === 'knight' ? KNIGHT : name === 'skel' ? SKEL : null;
+    const song = { giant: GIANT, knight: KNIGHT, skel: SKEL, duel: DUEL }[name] || null;
     // crossfade: a música atual some aos poucos no próprio barramento (as notas já agendadas terminam nele)
     // e a nova entra crescendo num barramento novo — nunca há corte seco
     const old = this.bus;
@@ -242,7 +257,12 @@ export class Music {
     const s = this.cur;
     if (!s || !this.ctx) return;
     const song = s.song;
-    const h = horizon ?? this.ctx.currentTime + 0.25;
+    const now = this.ctx.currentTime;
+    if (this.ctx.state !== 'running') return;
+    // o jogo travou por um instante (comum no celular): pula as notas perdidas em vez de tocá-las
+    // todas juntas de uma vez, e segue no tempo
+    if (horizon === undefined && s.next < now - 0.05) s.next = now + 0.05;
+    const h = horizon ?? now + (this.lite ? 0.8 : 0.35);
     const ramp = (a, b) => Math.max(0, Math.min(1, (this.intensity - a) / (b - a))); // entrada suave de camada
     while (s.next < h) {
       this.heat *= 0.985; // o calor do combate esfria (~6 s)

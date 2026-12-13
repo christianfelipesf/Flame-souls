@@ -211,7 +211,26 @@ export class Combat {
       if (t.invuln || t.iframes) continue; // i-frames: a lâmina para no corpo, mas sem dano
       this.resolve(att, t, att.move, att.contactKind, att.contactPt, false);
     }
+    for (const att of this.game.chars) if (att.stepped && att.move?.active2 && att.inWin(att.move.active2)) this.offhand(att);
     this.stepArrows();
+  }
+
+  // segunda arma (mão esquerda): varredura simples da lâmina contra escudo e ossos/cápsulas
+  offhand(att) {
+    const g = this.game;
+    att.rig.blade2(_s0, _s1);
+    for (const t of g.chars) {
+      if (t === att || t.dead || att.hitSet.has(t) || !t.rig.root.visible || t.distTo(att) > 3.5 * t.rig.o.scale) continue;
+      let kind = null;
+      if (t.isBlocking) {
+        const A = new THREE.Vector3(), B = new THREE.Vector3(), r = this.shieldCap(t, A, B) + 0.04;
+        if (segSegDist2(_s0, _s1, A, B) < r * r) kind = 'shield';
+      }
+      if (!kind) for (const cap of t.rig.caps) { const r = cap.R + 0.05; if (segSegDist2(_s0, _s1, cap.A, cap.B) < r * r) { kind = 'body'; break; } }
+      if (!kind || t.invuln || t.iframes) continue;
+      _v.copy(_s0).lerp(_s1, segST.s);
+      this.resolve(att, t, att.move, kind, _v, false);
+    }
   }
 
   frontal(t, att, deg) { return Math.abs(angleDiff(t.facing, t.angleTo(att))) < deg * DEG; }
@@ -227,6 +246,7 @@ export class Combat {
     if (pl) g.fx.decal(t.pos.x, t.pos.z, 0.3 + amount * 0.3);
     stainRig(t.rig, (pl ? 0.07 : 0.04) + amount * 0.05, 0);
     if (pl) g.ui.bloodFlash?.(amount);
+    t.bleedT = Math.min(560, (t.bleedT || 0) + 150 + amount * 320); // fica sangrando um tempo (rastro no chão)
     if (!ranged) stainRig(att.rig, att.distTo(t) < 2.2 ? 0.015 + amount * 0.02 : 0, 0.1 + amount * 0.1);
   }
 
@@ -299,7 +319,7 @@ export class Combat {
         g.fx.burst(hitPt, 0xffd9a0, 5, 2);
       } else if (m.rebound) att.startRebound();
     }
-    if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); return 'kill'; }
+    if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); g.onKill?.(t, att); return 'kill'; }
     if (t.poise <= 0) {
       t.poise = t.maxPoise;
       t.facing = t.angleTo(att);
@@ -371,7 +391,7 @@ export class Combat {
   clearArrows() { for (const a of this.arrows) { a.live = false; a.m.visible = false; this.game.scene.attach(a.m); } }
 
   // ------------------------------------------------------------------ eventos de golpes
-  onEvent(ch, type) {
+  onEvent(ch, type, ev) {
     const g = this.game;
     if (type === 'riposteHit' || type === 'backstabHit') {
       const e = ch.victim;
@@ -383,13 +403,14 @@ export class Combat {
       if (e.cfg.brittle) { g.fx.burst(hitPt, 0xd8cfb4, 26, 4); g.sfx.play('bone'); }
       else { this.bleed(ch, e, hitPt, 1, false); stainRig(ch.rig, 0.06, 0.3); g.fx.decal(e.pos.x, e.pos.z, 1.1); g.sfx.play('hitHeavy'); }
       g.shake(0.25);
-      if (e.hp <= 0) { e.die(); g.sfx.play('death'); }
+      if (e.hp <= 0) { e.die(); g.sfx.play('death'); g.onKill?.(e, ch); }
     } else if (type === 'slamImpact' || type === 'stomp') {
-      const sh = ch.cfg.shock, big = !!sh;
+      const sh = ev?.shock || ch.cfg.shock, big = !!sh;
       g.shake(big ? 0.4 : 0.22); g.sfx.play('slam');
       if (type === 'stomp') ch.rig.legR.foot.getWorldPosition(hitPt); else hitPt.copy(ch.bladeB);
       hitPt.y = 0.05;
       g.fx.burst(hitPt, 0x6b6156, big ? 30 : 16, big ? 5 : 3);
+      if (ev?.fire) { g.world.addFire(hitPt.x, hitPt.z, ev.fire, 330); g.sfx.play('ignite'); } // o chão fica em chamas
       if (big) {
         g.fx.ring(hitPt, sh.r);
         const m = { dmg: sh.dmg, poise: sh.poise, stDmg: sh.dmg, unblockable: true, shake: 0.2 };
@@ -405,6 +426,19 @@ export class Combat {
           t.vel.x += (t.pos.x - cx) * k; t.vel.z += (t.pos.z - cz) * k;
         }
       }
-    } else if (type === 'arrow') ch.shoot?.();
+    } else if (type === 'kick') {
+      // chute: acerta quem está colado à frente e empurra para longe
+      const reach = 1.3 * ch.rig.o.scale;
+      const m = { dmg: 55, poise: 70, stDmg: 70, hitstop: 6, shake: 0.12 };
+      for (const t of g.chars) {
+        if (t === ch || t.dead || t.iframes || t.invuln || !this.hostile(ch, t)) continue;
+        if (ch.distTo(t) > reach + t.radius || !this.frontal(ch, t, 55)) continue;
+        _v.set(t.pos.x, 0.9, t.pos.z);
+        this.resolve(ch, t, m, 'body', _v, true); ch.hitSet.delete(t);
+        const a = ch.angleTo(t); t.vel.x += Math.sin(a) * 7; t.vel.z += Math.cos(a) * 7;
+      }
+      g.sfx.play('hitHeavy');
+    } else if (type === 'clang') { g.sfx.play('clang'); ch.rig.blade2?.(_s0, _s1); g.fx.burst(ch.bladeB, 0xffd080, 10, 2.5); }
+    else if (type === 'arrow') ch.shoot?.();
   }
 }

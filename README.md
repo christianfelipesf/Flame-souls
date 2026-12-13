@@ -7,16 +7,57 @@ atravessa nada. Sem sombras dinâmicas nem pós-processamento, para rodar leve n
 
 ## Mapa
 
-- **Pátio (spawn ao sul)**: área dos esqueletos. Espadachins com broquel (erguem o escudo quando você
-  ataca, rodeiam e golpeiam) e dois arqueiros atrás das muretas perto do portão norte. Ruínas, colunas,
-  poço, caixotes e barris — todos sólidos.
-- **Arenas como no DS**: névoas nas portas — só o jogador atravessa; nenhum inimigo entra ou sai (e eles
-  não enxergam através dela).
-- **Norte — arena do chefe**: atravesse a névoa; ela fecha atrás de você até o Cavaleiro Carcomido cair.
-- **Leste — arena do gigante**: duas passagens (entra e sai à vontade). O gigante é largo demais para
-  passar pelas portas, mas a clava alcança pelo vão. Seu couro é grosso: o golpe quica e faz cócegas
-  (22% do dano). Pisão, esmagamento e salto geram onda de choque — role para fora ou pelo meio dela.
-  As colunas da arena param a clava.
+Quanto mais difícil o inimigo, mais longe do começo ele fica:
+
+1. **Estrada de subida (spawn, ao sul)**: dois esqueletos sozinhos, um de cada vez, para aprender o básico.
+   Braseiros e uma carroça em chamas no caminho.
+2. **Pátio**: esqueletos em grupo (revezam: no máximo dois golpeiam por vez, os outros rondam) e dois
+   arqueiros atrás das muretas perto do portão norte.
+3. **Leste — arena do gigante**: duas passagens (entra e sai à vontade). Largo demais para passar pelas portas,
+   mas a marreta alcança pelo vão. Couro grosso: o golpe quica e faz cócegas (22% do dano).
+4. **Oeste — galeria em chamas**: fossos de fogo, respiros que entram em erupção e cabeças de pedra que
+   cospem fogo em ciclos; dois esqueletos e um arqueiro no meio disso.
+5. **Norte — arena do Cavaleiro Carcomido**: atravesse a névoa; ela fecha atrás de você até ele cair.
+6. **Fundo da ala oeste — arena do Duelista do Balde**: névoa que prende, arena limpa, só você e ele.
+
+As névoas são como no DS: só o jogador atravessa; nenhum inimigo entra ou sai (e eles não enxergam através dela).
+
+## Inimigos
+
+| Inimigo | Papel | O que testa |
+|---|---|---|
+| **Gigante da Muralha** (marreta) | Força bruta, área, punição | Respeito, espaçamento, paciência. Golpes lentos e telegrafados com onda de choque; pisão; **chute** em quem gruda nas pernas; **golpe carregado** (agacha com a marreta no alto, brasas sobem dela, salta e afunda o chão, que fica **em chamas** por ~5 s). Arrasta a marreta soltando faíscas. |
+| **Cavaleiro Carcomido** (espada longa) | Pressão média e combos | Ritmo básico. Os combos leem a distância: ficou perto → revés; recuou → estocada que avança; estocada → varrida. |
+| **Duelista do Balde** (duas espadas, novo) | Velocidade e fintas | Aparar e timing. Golpes curtos com as duas mãos (cada espada tem hitbox), estocada dupla, investida, **fintas** que punem o aparar adiantado, passo lateral e salto para trás com invencibilidade, contra-ataque logo depois de esquivar. Pouca vida e equilíbrio: cada riposte tira mais da metade da vida dele. |
+| **Esqueleto com espada** | Volume e fundamentos | Esquiva, quando atacar, stamina. Em grupo, revezam. |
+| **Esqueleto arqueiro** | Pressão à distância | Não ficar parado: quase não erra quem está parado, antecipa quem anda em linha reta e atira mais depressa enquanto você luta com outro. |
+
+**Presença**: antes de notar você, os inimigos ficam imóveis de cabeça baixa, à espreita, e erguem a cabeça
+de uma vez ao acordar. Esqueletos chacoalham os ossos, o cavaleiro rosna, o gigante urra, o duelista
+cruza e raspa as lâminas. Passos pesados fazem o chão tremer. Com a vida baixa, o coração dispara.
+
+## Fogo
+
+Fossos, respiros (brasas avisam antes da erupção), cabeças que cospem jatos de fogo em ciclos e o chão
+incendiado pelo gigante. Entrar nas chamas queima (dano ao entrar e enquanto estiver dentro) e você continua
+ardendo um pouco ao sair; **rolar apaga mais rápido** e a invencibilidade da rolagem atravessa um jato.
+Os inimigos desviam do fogo.
+
+## Cura e sangramento
+
+- **Matar cura**: cada inimigo derrotado devolve vida (mais nos mais fortes) e estanca o sangramento.
+- **Sangramento**: um corte faz você (e inimigos de carne) sangrar por alguns segundos: pinga e deixa
+  rastro no chão enquanto anda, depois para sozinho.
+
+## Desempenho (celular)
+
+- **Resolução dinâmica**: se os quadros ficam lentos, a resolução interna baixa; se sobra, sobe de volta.
+- Fogo = um único `InstancedMesh` (centenas de chamas numa chamada de desenho); fagulhas = um único `Points`.
+- Só 3 luzes pontuais, sempre as mesmas, que vão para os fogos mais perto da câmera (sem recompilar shaders).
+- Inimigos longe dormem e somem.
+- **Música sem travar**: no celular o áudio usa buffer maior, menos vozes por nota, reverberação mais curta e
+  agendamento com mais folga; se o jogo engasga, as notas perdidas são puladas em vez de saírem todas juntas.
+  O áudio pausa com a aba escondida. O duelista tem tema próprio (Mi menor, 118 bpm).
 
 ## GitHub Pages
 

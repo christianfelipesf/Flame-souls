@@ -182,5 +182,9 @@ export class Rig {
     outA.set(0, 0, this.hiltZ).applyMatrix4(this.handR.matrixWorld);
     outB.set(0, 0, this.tipZ).applyMatrix4(this.handR.matrixWorld);
   }
+  blade2(outA, outB) {
+    outA.set(0, 0, this.hiltZ2).applyMatrix4(this.handL.matrixWorld);
+    outB.set(0, 0, this.tipZ2).applyMatrix4(this.handL.matrixWorld);
+  }
   shieldCenter(out) { return out.set(0, 0, 0.08).applyMatrix4(this.handL.matrixWorld); }
 }

@@ -139,6 +139,7 @@ function materials(style) {
     trim: std({ color: 0x7e6a44, metalness: 0.8, roughness: 0.55 }),
     blade: std({ color: 0xb9bcc0, metalness: 0.9, roughness: 0.32, map: grime(0.25, 3) }),
     void: new THREE.MeshBasicMaterial({ color: 0x050505 }),
+    eye: new THREE.MeshBasicMaterial({ color: 0xff5a20 }),
   };
 }
 
@@ -205,6 +206,13 @@ function armored(rig, o, M, b, hollow) {
   add(C, new THREE.BoxGeometry(0.018, 0.42, 0.02), M.plate, [0, 0.08, 0.168 * b], [-0.08, 0, 0]); // quilha
   for (const [y, r] of [[-0.19, 0.165], [-0.245, 0.172]]) add(C, cyl(r * b, (r + 0.012) * b, 0.06, 16, true), M.plate, [0, y, 0], [0, 0, 0], [1, 1, 0.78]);
   add(C, lathe([[0.13 * b, 0.3], [0.115 * b, 0.36], [0.088, 0.42], [0.08, 0.46]]), M.dark); // gorjal
+  if (!hollow && o.cape) {
+    const capeG = new THREE.Group(); capeG.position.set(0, 0.33, -0.15 * b); C.add(capeG);
+    add(capeG, raggedPanel(0.4 * b, 0.46 * b, 0.5, 1, 9), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
+    const lowG = new THREE.Group(); lowG.position.set(0, -0.48, 0); capeG.add(lowG);
+    add(lowG, raggedPanel(0.46 * b, 0.56 * b, 0.62, 8, 3), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
+    rig.cloth.push({ mesh: capeG, sign: 1, len: 0.48, cape: true, child: { mesh: lowG, sign: 1, len: 0.62, cape: true } });
+  }
   if (!hollow) {
     // boldrié de couro atravessado no peito
     add(C, new THREE.TorusGeometry(0.23, 0.014, 4, 28), M.leather, [0, 0.07, 0], [0, 0, 0.75], [0.95, 1, 0.8]);
@@ -237,8 +245,25 @@ function armored(rig, o, M, b, hollow) {
     add(N, sphere(0.112, 12, 8, -1.1, 2.2, 0.5, 1.6), M.void, [0, 0.13, 0.045]); // rosto em sombra
     for (const s of [-1, 1]) add(N, sphere(0.012, 6, 4), M.eye, [s * 0.038, 0.16, 0.145]);
     add(N, cyl(0.136, 0.12, 0.12, 12, true, -0.9, 1.8), M.plate, [0, 0.05, 0]); // mentonière
+  } else if (o.helm === 'bucket') {
+    // balde de ferro amassado enfiado na cabeça: fendas tortas e olhos acesos lá dentro
+    const bk = new THREE.Group(); bk.position.set(0, 0.15, 0); bk.rotation.set(0.06, 0, 0.09); N.add(bk);
+    add(bk, cyl(0.128, 0.142, 0.27, 14, true), M.plate, [0, 0, 0], [0, 0, 0], [1, 1, 0.94]);
+    add(bk, cyl(0.128, 0.128, 0.012, 14), M.dark, [0, 0.135, 0], [0, 0, 0], [1, 1, 0.94]); // fundo do balde (topo)
+    for (const y of [-0.12, 0.1]) add(bk, new THREE.TorusGeometry(y > 0 ? 0.13 : 0.142, 0.008, 4, 18), M.dark, [0, y, 0], [Math.PI / 2, 0, 0], [1, 0.94, 1]);
+    add(bk, sphere(0.05, 8, 6), M.plate, [0.07, 0.06, 0.1], [0, 0, 0], [1, 0.6, 0.35]); // amassado
+    add(bk, new THREE.TorusGeometry(0.13, 0.005, 3, 12, Math.PI), M.dark, [0, 0.13, 0], [0, 0, 0]); // alça
+    add(bk, new THREE.BoxGeometry(0.17, 0.016, 0.03), M.void, [0, 0.02, 0.13], [0, 0, -0.06]);
+    add(bk, new THREE.BoxGeometry(0.022, 0.1, 0.03), M.void, [0, -0.04, 0.135]);
+    for (const sx of [-1, 1]) add(bk, sphere(0.011, 6, 4), M.eye, [sx * 0.045, 0.02 - sx * 0.004, 0.118]);
+    // cachecol esfarrapado
+    add(N, cyl(0.1, 0.12, 0.08, 12, true), M.cloth, [0, -0.01, 0]);
+    const sc = new THREE.Group(); sc.position.set(0.04, 0.0, -0.1); N.add(sc);
+    add(sc, raggedPanel(0.09, 0.07, 0.35, 3, 41), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
+    rig.cloth.push({ mesh: sc, sign: 1, len: 0.35, cape: true });
   } else {
     add(N, lathe([[0.0, 0.33], [0.065, 0.32], [0.105, 0.29], [0.126, 0.23], [0.132, 0.15], [0.128, 0.06], [0.112, 0.0], [0.096, -0.03]], 18), M.plate);
+    if (o.eyes) for (const sx of [-1, 1]) add(N, sphere(0.012, 6, 4), M.eye, [sx * 0.04, 0.163, 0.118]); // olhos acesos atrás da viseira
     add(N, cyl(0.138, 0.127, 0.15, 14, true, -1.05, 2.1), M.plate, [0, 0.12, 0.004]); // viseira
     add(N, new THREE.BoxGeometry(0.15, 0.015, 0.02), M.void, [0, 0.175, 0.131]); // fenda
     add(N, new THREE.BoxGeometry(0.13, 0.011, 0.02), M.void, [0, 0.145, 0.134]);
@@ -299,8 +324,17 @@ export function buildModel(rig, o) {
   else armored(rig, o, M, b, o.style === 'hollow');
   // ---- arma (ao longo de +Z da mão direita)
   const w = o.weapon, H = rig.handR;
+  if (o.tint) for (const k in o.tint) if (M[k]) M[k].color.setHex(o.tint[k]);
   if (!w) { rig.hiltZ = 0; rig.tipZ = 0.02; rig.noWeapon = true; }
-  else if (w.type === 'club') {
+  else if (w.type === 'hammer') {
+    // marreta de cerco: cabo longo com tiras, cabeça de ferro maciça e um espigão atrás
+    rig.hiltZ = 0.1; rig.tipZ = w.len + w.width * 0.6;
+    add(H, cyl(0.03, 0.034, w.len + 0.35, 8), M.wood, [0, 0, w.len / 2 - 0.12], [Math.PI / 2, 0, 0]);
+    for (const z of [-0.05, 0.12, 0.3]) add(H, cyl(0.037, 0.037, 0.06, 8), M.leather, [0, 0, z], [Math.PI / 2, 0, 0]);
+    add(H, new THREE.BoxGeometry(w.width * 2.3, w.width * 1.25, w.width * 1.25), M.dark, [0, 0, w.len], [0, 0, 0]);
+    for (const s of [-1, 1]) add(H, new THREE.BoxGeometry(0.02, w.width * 1.4, w.width * 1.4), M.trim || M.leather, [s * w.width * 1.05, 0, w.len]);
+    add(H, new THREE.ConeGeometry(w.width * 0.35, w.width * 0.9, 6), M.dark, [0, w.width * 1.0, w.len], [0, 0, 0]);
+  } else if (w.type === 'club') {
     // clava de tronco com cabeça de pedra presa por tiras
     rig.hiltZ = 0.1; rig.tipZ = w.len;
     add(H, cyl(0.035, 0.045, w.len * 0.8, 8), M.wood, [0, 0, w.len * 0.35], [Math.PI / 2, 0, 0]);
@@ -314,6 +348,17 @@ export function buildModel(rig, o) {
     add(H, sphere(0.028, 8, 6), M.trim, [0, 0, w.guard], [0, 0, 0], [1, 0.8, 1.3]);
     add(H, bladeGeo(w.len, w.width, w.guard, w.type === 'cleaver'), M.blade);
     if (w.type !== 'cleaver') add(H, new THREE.BoxGeometry(0.008, 0.019, w.len * 0.72), M.dark, [0, 0, w.guard + w.len * 0.38]); // sulco
+  }
+
+  // ---- segunda arma (mão esquerda; ao longo de +Z dela)
+  const w2 = o.weapon2;
+  if (w2) {
+    const H2 = rig.handL;
+    rig.hiltZ2 = w2.guard + 0.02; rig.tipZ2 = w2.guard + w2.len;
+    add(H2, cyl(0.02, 0.022, w2.guard * 2 + 0.04, 8), M.leather, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    add(H2, sphere(0.03, 8, 6), M.trim, [0, 0, -w2.guard - 0.03]);
+    add(H2, new THREE.CapsuleGeometry(0.016, w2.cross, 3, 8), M.trim, [0, 0, w2.guard], [0, 0, Math.PI / 2]);
+    add(H2, bladeGeo(w2.len, w2.width, w2.guard, false), M.blade);
   }
 
   // ---- escudo (face em +Z da mão esquerda)

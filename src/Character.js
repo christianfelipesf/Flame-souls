@@ -38,7 +38,7 @@ export class Character {
     this.regenDelay = 0; this.poiseTimer = 0; this.walkPhase = 0; this.blockW = 0;
     this.queued = null; this.pendingDeath = false; this.sprinting = false; this.blocking = false;
     copyPose(this.out, this.base); copyPose(this.from, this.base); this.blendT = 1; this.blendDur = 1;
-    this.stepped = false; this.lastDir = null; this.clothSway = 0; this.headYaw = 0; this.victim = null; this.hitSet.clear();
+    this.stepped = false; this.lastDir = null; this.clothSway = 0; this.bleedT = 0; this.burnT = 0; this.headYaw = 0; this.victim = null; this.hitSet.clear();
     this.animate();
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
   }
@@ -117,7 +117,7 @@ export class Character {
   stepAction() {
     const mv = this.move;
     this.f++;
-    if (mv.events) for (const ev of mv.events) if (ev.f === this.f) this.game.onEvent(this, ev.type);
+    if (mv.events) for (const ev of mv.events) if (ev.f === this.f) this.game.onEvent(this, ev.type, ev);
     if (mv.sfx && mv.sfx[1] === this.f) this.game.sfx.play(mv.sfx[0]);
     if (mv.track && this.f >= mv.track[0] && this.f <= mv.track[1]) {
       const t = this.trackAngle();
@@ -163,7 +163,11 @@ export class Character {
     const w = clamp(s / 1.2, 0, 1);
     const before = Math.floor(this.walkPhase / Math.PI);
     this.walkPhase += DT * (3.2 + s * 1.55) * w;
-    if (w > 0.5 && Math.floor(this.walkPhase / Math.PI) !== before) this.game.sfx.play(this.cfg.stepSfx || 'step');
+    if (w > 0.5 && Math.floor(this.walkPhase / Math.PI) !== before) {
+      this.game.sfx.play(this.cfg.stepSfx || 'step');
+      // passos pesados fazem o chão tremer perto do jogador
+      if (this.cfg.stepShake && this.game.player && this.distTo(this.game.player) < 9) this.game.shake(this.cfg.stepShake * (1 - this.distTo(this.game.player) / 9));
+    }
     const ph = this.walkPhase;
     const A = clamp(s / 3.6, 0, 1.25) * 34 * this.cfg.stride;
     const sn = Math.sin(ph), cs = Math.cos(ph);
