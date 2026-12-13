@@ -18,7 +18,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 document.getElementById('app').appendChild(renderer.domElement);
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 80);
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();

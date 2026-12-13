@@ -29,16 +29,16 @@ function grime(strength, seed) {
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   return canvasTex(128, (g, n) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 500; i++) {
       const v = Math.floor(255 * (1 - rnd() * strength));
-      g.fillStyle = `rgba(${v},${Math.floor(v * 0.93)},${Math.floor(v * 0.86)},${0.25 + rnd() * 0.4})`;
+      g.fillStyle = `rgba(${v},${Math.floor(v * 0.94)},${Math.floor(v * 0.88)},${0.12 + rnd() * 0.25})`;
       g.beginPath(); g.arc(rnd() * n, rnd() * n, 1 + rnd() * 4, 0, 7); g.fill();
     }
     for (let i = 0; i < 60; i++) { // riscos
       g.strokeStyle = `rgba(255,255,255,${rnd() * 0.25})`; g.lineWidth = 0.6;
       const x = rnd() * n, y = rnd() * n; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 30, y + (rnd() - 0.5) * 30); g.stroke();
     }
-  });
+  }, 3);
 }
 const mailTex = () => canvasTex(64, (g, n) => {
   g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, n, n);
@@ -97,15 +97,15 @@ function materials(style) {
       void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
     };
   }
-  const g = grime(0.35, 17);
+  const g = grime(0.55, 17);
   return {
-    plate: std({ color: 0x8c8f94, metalness: 0.8, roughness: 0.48, map: g }),
-    dark: std({ color: 0x46484d, metalness: 0.75, roughness: 0.58, map: g }),
-    mail: std({ color: 0x8a8c90, metalness: 0.75, roughness: 0.55, map: mailTex() }),
-    leather: std({ color: 0x4a3322, metalness: 0, roughness: 0.85 }),
-    cloth: std({ color: 0xffffff, roughness: 1, map: clothTex('#6a2420', '#1a0806') }),
-    trim: std({ color: 0xa8843f, metalness: 0.9, roughness: 0.35 }),
-    blade: std({ color: 0xd4d7dc, metalness: 0.95, roughness: 0.22 }),
+    plate: std({ color: 0x7b7d80, metalness: 0.75, roughness: 0.58, map: g }),
+    dark: std({ color: 0x3e3f42, metalness: 0.7, roughness: 0.65, map: g }),
+    mail: std({ color: 0x6f7072, metalness: 0.7, roughness: 0.62, map: mailTex() }),
+    leather: std({ color: 0x3a2a1e, metalness: 0, roughness: 0.88 }),
+    cloth: std({ color: 0xffffff, roughness: 1, map: clothTex('#4a4335', '#120e08') }),
+    trim: std({ color: 0x7e6a44, metalness: 0.8, roughness: 0.55 }),
+    blade: std({ color: 0xb9bcc0, metalness: 0.9, roughness: 0.32, map: grime(0.25, 3) }),
     void: new THREE.MeshBasicMaterial({ color: 0x050505 }),
   };
 }
@@ -154,6 +154,13 @@ export function buildModel(rig, o) {
   for (const s of [-1, 1]) {
     add(P, cyl(0.23 * b, 0.28 * b, 0.22, 8, true, s > 0 ? 0.2 : -1.1, 0.9), M.plate, [0, -0.08, 0], [0, 0, 0], [1, 1, 0.82]);
   }
+  if (!hollow) {
+    // bainha no quadril esquerdo e bolsa de couro no direito
+    const sg = new THREE.Group(); sg.position.set(0.21, 0.0, -0.06); sg.rotation.set(0.32, 0, 0.08); P.add(sg);
+    add(sg, cyl(0.03, 0.022, 0.72, 8), M.leather, [0, -0.36, 0], [0, 0, 0], [1.6, 1, 0.6]);
+    add(sg, cyl(0.034, 0.034, 0.06, 8), M.trim, [0, -0.7, 0], [0, 0, 0], [1.6, 1, 0.6]);
+    add(P, new THREE.BoxGeometry(0.1, 0.11, 0.06), M.leather, [-0.2, -0.04, 0.08], [0, 0.5, 0]);
+  }
   const front = add(P, raggedPanel(0.26 * b, 0.22 * b, hollow ? 0.7 : 0.58, 6, 11), M.cloth, [0, 0.02, 0.175 * b]);
   const back = add(P, raggedPanel(0.3 * b, 0.26 * b, hollow ? 0.75 : 0.6, 7, 29), M.cloth, [0, 0.02, -0.17 * b]);
   rig.cloth.push({ mesh: front, kind: 'front' }, { mesh: back, kind: 'back' });
@@ -169,7 +176,9 @@ export function buildModel(rig, o) {
   for (const [y, r] of [[-0.19, 0.2], [-0.245, 0.21]]) add(C, cyl(r * b, (r + 0.015) * b, 0.06, 16, true), M.plate, [0, y, 0], [0, 0, 0], [1, 1, 0.72]);
   add(C, lathe([[0.16 * b, 0.3], [0.15 * b, 0.36], [0.115, 0.42], [0.105, 0.46]]), M.dark, [0, 0, 0], [0, 0, 0], [1, 1, 0.85]); // gorjal
   if (!hollow) {
-    add(C, new THREE.TorusGeometry(0.27, 0.012, 4, 24, Math.PI * 0.7), M.trim, [0, 0.27, 0.01], [Math.PI / 2 + 0.15, 0, Math.PI * 0.15], [1, 0.68, 1]);
+    // boldrié de couro atravessado no peito
+    add(C, new THREE.TorusGeometry(0.3, 0.018, 4, 28), M.leather, [0, 0.07, 0], [0, 0, 0.75], [0.95, 1, 0.72]);
+    add(C, new THREE.BoxGeometry(0.05, 0.06, 0.02), M.trim, [0.12, 0.2, 0.2], [0, 0, 0.75]);
   } else {
     // capa rasgada nas costas
     const capeG = new THREE.Group(); capeG.position.set(0, 0.33, -0.2 * b); C.add(capeG);
@@ -239,7 +248,7 @@ export function buildModel(rig, o) {
 
   // ---- escudo (face em +Z da mão esquerda)
   if (o.shield) {
-    const S = rig.handL;
+    const S = new THREE.Group(); rig.handL.add(S); rig.shieldHand = S;
     const sh = new THREE.Shape();
     sh.moveTo(-0.26, 0.31); sh.quadraticCurveTo(0, 0.34, 0.26, 0.31); sh.lineTo(0.26, 0.0);
     sh.quadraticCurveTo(0.22, -0.24, 0, -0.38); sh.quadraticCurveTo(-0.22, -0.24, -0.26, 0.0); sh.closePath();
@@ -251,6 +260,8 @@ export function buildModel(rig, o) {
     const fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0.1 });
     add(S, face, fm, [0, 0.02, 0.078], [0, 0, 0], [0.93, 0.93, 1]);
     add(S, new THREE.BoxGeometry(0.07, 0.05, 0.05), M.leather, [0, 0.02, 0.02]);
+    const back = S.clone(); back.position.set(0, 0.06, -0.21); back.rotation.set(0.12, Math.PI, 0.2); back.visible = false;
+    rig.chest.add(back); rig.shieldBack = back;
   }
 
   rig.scaled.add(blobShadow(0.6 * b));

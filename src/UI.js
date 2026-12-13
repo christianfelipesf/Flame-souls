@@ -12,6 +12,12 @@ export class UI {
     this.flashEl = $('flash');
     this.ghost = 1; this.eghost = 1; this.ghostT = 0; this.eghostT = 0; this.lastHp = 1; this.lastEhp = 1;
     this.flashT = 0;
+    this.dmgEl = $('edmg'); this.dmgAcc = 0; this.dmgT = 0;
+  }
+  damage(t, n) {
+    if (t !== this.game?.enemy) return;
+    this.dmgAcc += n; this.dmgT = 130;
+    this.dmgEl.textContent = this.dmgAcc; this.dmgEl.style.opacity = 1;
   }
   flash(text) { this.flashEl.textContent = text; this.flashEl.classList.remove('show'); void this.flashEl.offsetWidth; this.flashEl.classList.add('show'); }
   show(text, sub, cls) {
@@ -27,6 +33,8 @@ export class UI {
     return this[key];
   }
   update(game, camera) {
+    this.game = game;
+    if (this.dmgT > 0 && --this.dmgT === 0) { this.dmgAcc = 0; this.dmgEl.style.opacity = 0; }
     const p = game.player, e = game.enemy;
     const hp = Math.max(0, p.hp / p.maxHp), ehp = Math.max(0, e.hp / e.maxHp);
     this.hp.style.width = hp * 100 + '%';

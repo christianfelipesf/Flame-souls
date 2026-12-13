@@ -23,7 +23,7 @@ export class InputManager {
   _dashUp() { if (this.dashHeld) { this.dashHeld = false; if (this.dashFrames < TAP_FRAMES) this.push('roll'); } }
 
   _bindKeyboard() {
-    const map = { KeyJ: 'light', KeyK: 'heavy', KeyF: 'parry', KeyQ: 'lock', Tab: 'lock' };
+    const map = { KeyJ: 'light', KeyK: 'heavy', KeyF: 'parry', KeyQ: 'lock', Tab: 'lock', KeyY: 'twohand', Digit2: 'twohand' };
     addEventListener('keydown', (e) => {
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
@@ -99,6 +99,7 @@ export class InputManager {
     btn('bHeavy', () => this.push('heavy'));
     btn('bParry', () => this.push('parry'));
     btn('bLock', () => this.push('lock'));
+    btn('bTwo', () => this.push('twohand'));
     btn('bRoll', () => this._dashDown(), () => this._dashUp());
     btn('bBlock', () => { this.touch.block = true; }, () => { this.touch.block = false; });
   }

@@ -7,7 +7,7 @@ export class Effects {
     this.scene = scene;
     this.pool = [];
     const geo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 90; i++) {
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
       m.visible = false; scene.add(m);
       this.pool.push({ m, v: new THREE.Vector3(), life: 0 });
@@ -20,11 +20,13 @@ export class Effects {
     this.dbg.frustumCulled = false; this.dbg.visible = false; this.dbg.renderOrder = 10;
     scene.add(this.dbg);
   }
-  burst(pos, color, n, speed) {
+  burst(pos, color, n, speed, dir) {
     for (let k = 0; k < n; k++) {
       const p = this.pool[this.i++ % this.pool.length];
       p.m.position.copy(pos); p.m.material.color.setHex(color); p.m.visible = true;
-      p.v.set(Math.random() - 0.5, Math.random() * 0.8 + 0.2, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.8));
+      p.v.set(Math.random() - 0.5, Math.random() * 0.8 + 0.2, Math.random() - 0.5).normalize();
+      if (dir) p.v.multiplyScalar(0.55).add(dir).normalize();
+      p.v.multiplyScalar(speed * (0.4 + Math.random() * 0.8));
       p.life = 18 + Math.random() * 14;
       p.m.scale.setScalar(0.6 + Math.random());
     }

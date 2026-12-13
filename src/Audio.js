@@ -44,6 +44,8 @@ export class Sfx {
         this._tone(t, 0.6, 'triangle', 1240, 1200, 0.25); this._tone(t, 0.5, 'sine', 1860, 1840, 0.15);
         this._noise(t, 0.06, 'highpass', 4000, 3000, 0.4); break;
       case 'slam': this._tone(t, 0.5, 'sine', 80, 28, 1.0); this._noise(t, 0.45, 'lowpass', 900, 80, 0.8); break;
+      case 'step': this._noise(t, 0.09, 'lowpass', 500, 120, 0.22); this._noise(t + 0.01, 0.07, 'bandpass', 3200, 2600, 0.05, 6); break;
+      case 'stepHeavy': this._noise(t, 0.14, 'lowpass', 300, 70, 0.4); this._tone(t, 0.12, 'sine', 70, 40, 0.25); this._noise(t + 0.02, 0.1, 'bandpass', 2200, 1800, 0.06, 5); break;
       case 'death': this._tone(t, 1.2, 'sine', 70, 30, 0.6); break;
     }
   }

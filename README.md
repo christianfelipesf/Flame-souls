@@ -32,12 +32,15 @@ Three.js vem via importmap (jsDelivr).
 | E (segurar) | levantar escudo |
 | F | aparar (parry) → ataque leve no inimigo atordoado = riposte |
 | Q / Tab | lock-on |
+| Y / 2 | empunhar com as duas mãos (mais dano e poise, sem escudo) |
+| atrás do inimigo + leve | backstab |
+| leve logo após rolar / correndo | ataque de rolagem / ataque de corrida |
 | Mouse / setas | câmera |
 | H | mostra hitboxes e estado/frames |
 | R | recomeçar |
 
 Mobile: joystick dinâmico na metade esquerda, arrastar na direita gira a câmera, botões Leve / Pesado /
-Rolar (segurar = correr) / Escudo / Aparar / Lock.
+Rolar (segurar = correr) / Escudo / Aparar / Lock / 2 Mãos.
 
 ## Sistemas
 
@@ -53,7 +56,10 @@ Rolar (segurar = correr) / Escudo / Aparar / Lock.
   Parry com janela curta; golpe pesado de cima do inimigo não pode ser aparado.
 - **Hitboxes**: segmento da lâmina (cabo → ponta) em espaço de mundo, varrido entre o frame anterior e o
   atual (sem atravessar o alvo), testado contra a cápsula do alvo.
-- **Inimigo**: varredura (com golpe de volta opcional), golpe de cima atrasado e estocada com investida.
+- **Inimigo**: varredura (com golpe de volta opcional), golpe de cima atrasado, estocada com investida e
+  salto com esmagamento para fechar a distância.
+- **Extras**: backstab, ataque de rolagem e de corrida, duas mãos, número de dano acumulado ao lado da
+  barra do inimigo, jato de sangue na direção do golpe, passos com tilintar de armadura.
   Tem stamina e poise próprios; IA persegue, rodeia e ataca em intervalos.
 
 ## Estrutura

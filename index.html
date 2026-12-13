@@ -18,6 +18,8 @@
   #st { background: #3f7a35; } .bar.st { width: 70%; } .bar.empty { border-color: #a33; }
   #boss { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); width: min(70vw, 640px); pointer-events: none; transition: opacity .6s; }
   #boss .name { font-size: 15px; letter-spacing: 1px; margin-bottom: 4px; text-shadow: 0 0 4px #000; }
+  #boss .name { display: flex; justify-content: space-between; }
+  #edmg { color: #e8e0d0; opacity: 0; transition: opacity .4s; }
   #boss .bar { height: 9px; } #ehpGhost { background: #c9b98a; } #ehp { background: #8e1a16; }
   body.touch #boss { left: 20px; transform: none; width: 42vw; bottom: 14px; }
   #reticle { position: fixed; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; display: none; pointer-events: none;
@@ -55,6 +57,7 @@
   #bRoll  { right: calc(36px + env(safe-area-inset-right)); bottom: 40px; width: 90px; height: 90px; font-size: 15px; }
   #bBlock { right: calc(140px + env(safe-area-inset-right)); bottom: 90px; width: 76px; height: 76px; }
   #bParry { right: calc(200px + env(safe-area-inset-right)); bottom: 180px; width: 58px; height: 58px; font-size: 12px; }
+  #bTwo   { right: calc(96px + env(safe-area-inset-right)); bottom: 276px; width: 52px; height: 52px; font-size: 11px; }
   #bLock  { right: calc(28px + env(safe-area-inset-right)); bottom: 250px; width: 58px; height: 58px; font-size: 12px; }
 </style>
 <script type="importmap">
@@ -72,7 +75,7 @@
   <div class="bar"><div id="hpGhost"></div><div id="hp"></div></div>
   <div class="bar st"><div id="st"></div></div>
 </div>
-<div id="boss"><div class="name">Cavaleiro Carcomido</div><div class="bar"><div id="ehpGhost"></div><div id="ehp"></div></div></div>
+<div id="boss"><div class="name">Cavaleiro Carcomido<span id="edmg"></span></div><div class="bar"><div id="ehpGhost"></div><div id="ehp"></div></div></div>
 <div id="reticle"></div>
 <div id="flash"></div>
 <div id="msg"></div><div id="sub"></div>
@@ -86,6 +89,7 @@
   <button class="btn" id="bBlock">Escudo</button>
   <button class="btn" id="bParry">Aparar</button>
   <button class="btn" id="bLock">Lock</button>
+  <button class="btn" id="bTwo">2 Mãos</button>
 </div>
 
 <div id="start">
@@ -99,6 +103,9 @@
     <tr><td>E (segurar)</td><td>escudo</td></tr>
     <tr><td>F</td><td>aparar (parry) → ataque leve = riposte</td></tr>
     <tr><td>Q / Tab</td><td>lock-on</td></tr>
+    <tr><td>Y / 2</td><td>empunhar com as duas mãos</td></tr>
+    <tr><td>atrás do inimigo + leve</td><td>backstab</td></tr>
+    <tr><td>leve após rolar / correndo</td><td>ataque de rolagem / de corrida</td></tr>
     <tr><td>Mouse / setas</td><td>câmera</td></tr>
     <tr><td>H · R</td><td>hitboxes/debug · recomeçar</td></tr>
   </table>

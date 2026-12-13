@@ -6,7 +6,7 @@ import { ARENA } from './Character.js';
 export class CameraRig {
   constructor(camera) {
     this.cam = camera;
-    this.yaw = 0; this.pitch = 0.32; this.dist = 4.3;
+    this.yaw = 0; this.pitch = 0.24; this.dist = 4.8;
     this.focus = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.shakeAmt = 0;
     this._t = new THREE.Vector3(); this._l = new THREE.Vector3();
@@ -30,7 +30,7 @@ export class CameraRig {
     if (locked) {
       const want = Math.atan2(player.pos.x - enemy.pos.x, player.pos.z - enemy.pos.z);
       this.yaw += angleDiff(this.yaw, want) * (1 - Math.exp(-dt * 7));
-      this.pitch += (0.26 - this.pitch) * (1 - Math.exp(-dt * 5));
+      this.pitch += (0.2 - this.pitch) * (1 - Math.exp(-dt * 5));
       this._l.copy(enemy.pos).y += 1.5;
       this._l.lerp(this.focus, 0.62);
     } else {
