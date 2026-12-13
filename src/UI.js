@@ -23,6 +23,8 @@ export class UI {
     }
     return m;
   }
+  // vinheta vermelha ao ser ferido; fica pulsando com a vida baixa
+  bloodFlash(a) { this.hurtT = 1; this.hurtA = 0.5 + a * 0.5; }
   damage(t, n) {
     if (t.isEnemy && t !== this.game?.bossFight) { const m = this.mini(t); m.t = 300; return; }
     if (t !== this.game?.bossFight) return;
@@ -46,6 +48,10 @@ export class UI {
     this.game = game;
     if (this.dmgT > 0 && --this.dmgT === 0) { this.dmgAcc = 0; this.dmgEl.style.opacity = 0; }
     const p = game.player, e = game.bossFight || game.boss;
+    this.hurtEl ??= $('hurt');
+    this.hurtT = Math.max(0, (this.hurtT || 0) - 0.03);
+    const low = !p.dead && p.hp < p.maxHp * 0.35 ? 0.35 + Math.sin(performance.now() / 260) * 0.15 : 0;
+    this.hurtEl.style.opacity = Math.max(low, this.hurtT * (this.hurtA || 0.6));
     if (this.lastBoss !== e) { this.lastBoss = e; this.bname.textContent = e.name; this.eghost = this.lastEhp = e.hp / e.maxHp; this.dmgAcc = 0; this.dmgEl.style.opacity = 0; }
     // barras pequenas sobre inimigos comuns feridos
     for (const [en, m] of this.minis) {

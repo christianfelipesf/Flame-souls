@@ -24,6 +24,8 @@
   body.touch #boss { left: 20px; transform: none; width: 42vw; bottom: 14px; }
   .mini { position: fixed; left: 0; top: 0; width: 64px; height: 5px; background: rgba(0,0,0,.6); border: 1px solid #4a423a; pointer-events: none; display: none; }
   .mini > div { height: 100%; background: #8e1a16; }
+  #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s;
+    background: radial-gradient(ellipse at center, transparent 45%, rgba(110,0,0,.55) 100%); }
   #reticle { position: fixed; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; display: none; pointer-events: none;
     background: radial-gradient(#fff 0 25%, rgba(255,255,255,.4) 35%, transparent 70%); }
   #msg { position: fixed; top: 40%; width: 100%; text-align: center; font-size: clamp(36px, 7vw, 80px); letter-spacing: 6px;
@@ -78,6 +80,7 @@
   <div class="bar st"><div id="st"></div></div>
 </div>
 <div id="boss"><div class="name"><span id="bname">Cavaleiro Carcomido</span><span id="edmg"></span></div><div class="bar"><div id="ehpGhost"></div><div id="ehp"></div></div></div>
+<div id="hurt"></div>
 <div id="reticle"></div>
 <div id="flash"></div>
 <div id="msg"></div><div id="sub"></div>
