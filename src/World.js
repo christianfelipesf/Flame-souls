@@ -360,7 +360,7 @@ export class World {
     }
 
     // ---- paisagem (só visual): rochedo do castelo, cordilheira com neve, mar de nuvens e céu
-    this.buildScenery(S);
+    this.buildScenery(S, wallT);
 
     // ---- luz: céu nublado ao entardecer, sem sombras
     S.add(new THREE.HemisphereLight(0xb8c2d2, 0x4a4036, 1.7));
@@ -376,7 +376,7 @@ export class World {
   }
 
   // ------------------------------------------------------------------ paisagem
-  buildScenery(S) {
+  buildScenery(S, wallT) {
     // ruído de valor 2D determinístico + fbm (para relevo)
     const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
     const vnoise = (x, y) => {
@@ -391,25 +391,83 @@ export class World {
     const rockA = new THREE.Color(0x3f3c39), rockB = new THREE.Color(0x67615a), snow = new THREE.Color(0xf2f5fa), tmp = new THREE.Color();
     const CX = 2, CZ = 13;
 
-    // rochedo do castelo: o topo segue exatamente o contorno do piso (pátio + ala oeste + estrada)
-    // e a encosta se abre para baixo, irregular e em estratos, até sumir no mar de nuvens
+    // fundação de alvenaria: logo abaixo da borda do piso, paredões de pedra descem ~10 m
+    // (com contrafortes) antes de a rocha começar — nada de encosta lisa colada ao chão
+    const FOUND = 10;
     {
-      const inside = (x, z) => (x > -41.8 && x < 46 && z > -31.8 && z < 26) || (x > -7.2 && x < 7.2 && z > 25 && z < 58.2);
-      const NS = 180, g = new THREE.CylinderGeometry(1, 1, 160, NS, 24, true);
+      // [x0,z0,x1,z1, normal x,z, altura]; a ponte (estrada) tem só o tabuleiro de 2,5 m
+      const edges = [[-41.8, -31.8, 46, -31.8, 0, -1], [46, -31.8, 46, 26, 1, 0], [-41.8, 26, 46, 26, 0, 1], [-41.8, -31.8, -41.8, 26, -1, 0],
+        [7.2, 26, 7.2, 58.2, 1, 0, 2.5], [-7.2, 58.2, 7.2, 58.2, 0, 1, 2.5], [-7.2, 26, -7.2, 58.2, -1, 0, 2.5]];
+      const bM = new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.95, color: 0x8a8278 });
+      const buttG = new THREE.BoxGeometry(1.4, FOUND + 1, 1.2);
+      for (const [x0, z0, x1, z1, nx, nz, hh] of edges) {
+        const len = Math.hypot(x1 - x0, z1 - z0), Hh = hh || FOUND, t = wallT.clone(); t.needsUpdate = true; t.repeat.set(len / 4.5, Hh / 4.5);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(len + 0.1, Hh), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, color: 0x9a9288 }));
+        m.position.set((x0 + x1) / 2 + nx * 0.03, -Hh / 2, (z0 + z1) / 2 + nz * 0.03); m.rotation.y = Math.atan2(nx, nz); S.add(m);
+        if (hh) continue;
+        // contrafortes: pilares que alargam para baixo
+        const n = Math.floor(len / 7);
+        for (let i = 1; i < n; i++) {
+          const f = i / n, b = new THREE.Mesh(buttG, bM);
+          b.position.set(x0 + (x1 - x0) * f + nx * 0.6, -FOUND / 2 - 0.4, z0 + (z1 - z0) * f + nz * 0.6);
+          b.rotation.y = Math.atan2(nx, nz); b.scale.set(1, 1, 1); S.add(b);
+        }
+      }
+    }
+    // ponte da entrada: arcos de pedra sob o tabuleiro e pilares que somem nas nuvens
+    {
+      const tA = wallT.clone(); tA.needsUpdate = true; tA.repeat.set(1 / 4.5, 1 / 4.5);
+      const archM = new THREE.MeshStandardMaterial({ map: tA, roughness: 0.95, color: 0x8f877d });
+      const deck = -2.5, spring = -9.5, W = 14.4;
+      const cuts = [26, 34, 42, 50, 58.2];
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const za = cuts[i], zb = cuts[i + 1], r = (zb - za) / 2 - 0.9, cz = (za + zb) / 2;
+        const sh = new THREE.Shape();
+        sh.moveTo(za, deck); sh.lineTo(zb, deck); sh.lineTo(zb, spring); sh.lineTo(cz + r, spring);
+        sh.absarc(cz, spring, r, 0, Math.PI, false); sh.lineTo(za, spring); sh.closePath();
+        const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false, curveSegments: 14 });
+        g.rotateY(-Math.PI / 2);
+        const m = new THREE.Mesh(g, archM); m.position.x = W / 2 - 0.02; S.add(m);
+      }
+      for (const z of cuts.slice(1)) {
+        const last = z === 58.2, zc = last ? z - 0.9 : z, Hp = 80;
+        const t = wallT.clone(); t.needsUpdate = true; t.repeat.set(W / 4.5, Hp / 4.5);
+        const pm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, color: 0x8a8278 });
+        const p = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, Hp, 1.8), pm); p.position.set(0, spring - Hp / 2 + 0.5, zc); S.add(p);
+        // quebra-mar: pilar alarga em degraus para baixo
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, Hp, 3), pm); p2.position.set(0, spring - 14 - Hp / 2, zc); S.add(p2);
+      }
+      // cornija ao longo das laterais do tabuleiro
+      for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 32.2), archM); c.position.set(sx * 7.35, -0.4, 42.1); S.add(c); }
+    }
+    // rochedo: começa sob a fundação, segue o contorno do piso e se abre para baixo, irregular e em
+    // estratos (textura de rocha), até sumir no mar de nuvens
+    {
+      const inside = (x, z) => x > -41.8 && x < 46 && z > -31.8 && z < 26; // a ponte não tem rocha embaixo
+      const rockT = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+        g.fillStyle = '#8a8580'; g.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2600; i++) { const v = 90 + Math.random() * 90 | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 8},0.35)`; g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 14, 1 + Math.random() * 4); }
+        g.strokeStyle = 'rgba(20,16,12,0.55)'; g.lineWidth = 1.5;
+        for (let i = 0; i < 40; i++) { g.beginPath(); let x = Math.random() * 256, y = Math.random() * 256; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 30; y += Math.random() * 16; g.lineTo(x, y); } g.stroke(); }
+        for (let y = 0; y < 256; y += 18 + Math.random() * 14) { g.fillStyle = 'rgba(30,25,20,0.35)'; g.fillRect(0, y, 256, 2); } // estratos
+        const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(48, 10); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+      const NS = 320, H = 150, g = new THREE.CylinderGeometry(1, 1, H, NS, 36, true);
       const P = g.attributes.position, col = new Float32Array(P.count * 3), edge = new Map();
       for (let i = 0; i < P.count; i++) {
-        const x = P.getX(i), z = P.getZ(i), y = P.getY(i) - 80, ang = Math.atan2(z, x);
+        const x = P.getX(i), z = P.getZ(i), y = P.getY(i) - H / 2 - FOUND + 1, ang = Math.atan2(z, x);
         const key = Math.round(ang * 1000);
-        if (!edge.has(key)) { let t = 0; while (inside(CX + Math.cos(ang) * (t + 0.25), CZ + Math.sin(ang) * (t + 0.25))) t += 0.25; edge.set(key, t + 0.5); }
-        const R = edge.get(key), dep = -y, k = sstep(0, 10, dep);
-        const n = fbm(Math.cos(ang) * 5 + 9, Math.sin(ang) * 5 + y * 0.04, 4);
-        const r = R + dep * 0.32 + (n - 0.4) * 16 * k + Math.sin(y * 0.6 + n * 7) * 0.5 * k;
-        P.setXYZ(i, Math.cos(ang) * r, y - 0.03, Math.sin(ang) * r);
-        tmp.copy(rockA).lerp(rockB, clamp(n * 1.4 - 0.2 + Math.sin(y * 0.9) * 0.15, 0, 1));
+        if (!edge.has(key)) { let t = 0; while (inside(CX + Math.cos(ang) * (t + 0.25), CZ + Math.sin(ang) * (t + 0.25))) t += 0.25; edge.set(key, t + 0.9); }
+        const R = edge.get(key), dep = -y - FOUND + 1, k = sstep(0, 14, dep);
+        const n = fbm(Math.cos(ang) * 7 + 9, Math.sin(ang) * 7 + y * 0.06, 5);
+        const r = R + dep * 0.22 + (n - 0.4) * 12 * k + Math.sin(y * 0.8 + n * 9) * 0.8 * k + (hash(i, 5) - 0.5) * 1.2 * k;
+        P.setXYZ(i, Math.cos(ang) * r, y, Math.sin(ang) * r);
+        tmp.copy(rockA).lerp(rockB, clamp(n * 1.3 - 0.25 + Math.sin(y * 0.7) * 0.12, 0, 1)).multiplyScalar(0.9);
         col.set([tmp.r, tmp.g, tmp.b], i * 3);
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: rockT, roughness: 1 }));
       m.position.set(CX, 0, CZ); S.add(m);
     }
 
