@@ -66,7 +66,7 @@ const BSTEP = P(PGUARD, { sp: -6, chP: -8, pY: -0.08, hRx: 30, kR: 20, hLx: 10, 
 
 export const PLAYER_MOVES = {
   light1: {
-    type: 'attack', bounce: true, frames: 46, stamina: 18, sfx: ['swing', 12],
+    type: 'attack', rebound: true, bounce: true, frames: 46, stamina: 18, sfx: ['swing', 12],
     keys: [[0, PGUARD], [11, L1_WIND, 'out'], [14, L1_HOLD], [20, L1_HIT, 'in'], [25, L1_FOL, 'out'], [46, PGUARD]],
     active: [15, 23], track: [0, 13], trackRate: 5,
     motion: [[0, 0], [12, 0.5], [16, 2.8], [22, 0.8], [28, 0]],
@@ -74,7 +74,7 @@ export const PLAYER_MOVES = {
     dmg: 68, poise: 20, stDmg: 26, hitstop: 5, radius: 0.07,
   },
   light2: {
-    type: 'attack', bounce: true, frames: 46, stamina: 18, sfx: ['swing', 11],
+    type: 'attack', rebound: true, bounce: true, frames: 46, stamina: 18, sfx: ['swing', 11],
     keys: [[0, L1_FOL], [8, L2_WIND, 'out'], [12, L2_HOLD], [19, L2_HIT, 'in'], [24, L2_FOL, 'out'], [46, PGUARD]],
     active: [13, 22], track: [0, 11], trackRate: 5,
     motion: [[0, 0], [10, 0.5], [14, 2.6], [20, 0.8], [26, 0]],
@@ -82,7 +82,7 @@ export const PLAYER_MOVES = {
     dmg: 72, poise: 20, stDmg: 26, hitstop: 5, radius: 0.07,
   },
   heavy: {
-    type: 'attack', frames: 72, stamina: 32, sfx: ['heavySwing', 29],
+    type: 'attack', rebound: true, frames: 72, stamina: 32, sfx: ['heavySwing', 29],
     keys: [[0, PGUARD], [18, H_RAISE, 'out'], [27, H_PEAK], [34, H_HIT, 'in3'], [40, H_SET, 'out'], [72, PGUARD]],
     active: [29, 37], ha: [8, 37], track: [0, 24], trackRate: 4,
     motion: [[0, 0], [26, 0.3], [30, 3.4], [37, 0.8], [44, 0]],
@@ -125,7 +125,7 @@ export const PLAYER_MOVES = {
   },
   // R1 logo após rolar: golpe rápido saindo do chão
   rollAttack: {
-    type: 'attack', bounce: true, frames: 50, stamina: 20, sfx: ['swing', 9], blend: 3,
+    type: 'attack', rebound: true, bounce: true, frames: 50, stamina: 20, sfx: ['swing', 9], blend: 3,
     keys: [[0, P(PGUARD, { pY: -0.2, sp: 28, chY: -20, rAz: -70, rEl: -20, bY: -100 })], [8, L1_HOLD, 'out'], [15, L1_HIT, 'in'], [20, L1_FOL, 'out'], [50, PGUARD]],
     active: [10, 18], track: [0, 8], trackRate: 6,
     motion: [[0, 2.5], [10, 3], [18, 1], [24, 0]],
@@ -134,7 +134,7 @@ export const PLAYER_MOVES = {
   },
   // R1 correndo: golpe vertical com investida
   runAttack: {
-    type: 'attack', frames: 64, stamina: 24, sfx: ['heavySwing', 14],
+    type: 'attack', rebound: true, frames: 64, stamina: 24, sfx: ['heavySwing', 14],
     keys: [[0, P(PGUARD, { sp: 24, rAz: -40, rEl: -50, bP: -10 })], [10, H_RAISE, 'out'], [20, H_HIT, 'in3'], [26, H_SET, 'out'], [64, PGUARD]],
     active: [15, 23], track: [0, 10], trackRate: 4,
     motion: [[0, 5.5], [12, 4.5], [22, 1.5], [28, 0]],
@@ -185,14 +185,14 @@ export const ENEMY_MOVES = {
     dmg: 150, poise: 75, stDmg: 90, hitstop: 9, radius: 0.13, heavyBlock: true, shake: 0.3,
   },
   sweep: {
-    type: 'attack', bounce: true, frames: 92, stamina: 30, sfx: ['heavySwing', 44],
+    type: 'attack', rebound: true, bounce: true, frames: 92, stamina: 30, sfx: ['heavySwing', 44],
     keys: [[0, EGUARD], [34, S_WIND, 'out'], [42, S_HOLD], [50, S_HIT, 'in'], [57, S_FOL, 'out'], [92, EGUARD]],
     active: [44, 54], ha: [40, 54], track: [0, 38], trackRate: 3,
     motion: [[0, 0], [40, 0], [45, 3.4], [54, 1.0], [60, 0]],
     dmg: 105, poise: 45, stDmg: 62, hitstop: 6, radius: 0.12, parryable: true,
   },
   backhand: {
-    type: 'attack', bounce: true, frames: 74, stamina: 22, sfx: ['heavySwing', 15], blend: 3,
+    type: 'attack', rebound: true, bounce: true, frames: 74, stamina: 22, sfx: ['heavySwing', 15], blend: 3,
     keys: [[0, S_FOL], [12, B_WIND, 'out'], [21, B_HIT, 'in'], [26, B_FOL, 'out'], [74, EGUARD]],
     active: [15, 24], ha: [12, 24], track: [0, 11], trackRate: 3.5,
     motion: [[0, 0], [12, 0], [16, 3], [24, 0.5], [30, 0]],
@@ -207,7 +207,7 @@ export const ENEMY_MOVES = {
     dmg: 175, poise: 80, stDmg: 95, hitstop: 9, radius: 0.13, heavyBlock: true, shake: 0.3,
   },
   thrust: {
-    type: 'attack', frames: 88, stamina: 35, sfx: ['heavySwing', 32],
+    type: 'attack', rebound: true, frames: 88, stamina: 35, sfx: ['heavySwing', 32],
     keys: [[0, EGUARD], [26, T_WIND, 'out'], [32, T_HOLD], [37, T_HIT, 'in'], [48, T_HIT], [88, EGUARD]],
     active: [35, 44], ha: [30, 44], track: [0, 30], trackRate: 3.5,
     motion: [[0, 0], [31, 0], [33, 11], [42, 8], [48, 0]],
@@ -247,6 +247,8 @@ export function makeReactions(G) {
     backstabbed: { type: 'react', frames: 180, blend: 2, invuln: true,
       keys: [[0, G], [10, P(stag, { chP: -30, sp: -20, nk: -35, rEl: 20, lEl: 20 }), 'out'], [32, P(stag, { chP: -30, sp: -20 })],
         [62, P(dead, { roll: 84 }), 'in'], [150, P(dead, { roll: 84 })], [180, G]] },
+    rebound: { type: 'react', frames: 34, blend: 1, keys: [[0, G], [34, G]],
+      motion: [[0, -1.6], [8, -0.3], [12, 0]], bufferFrom: 0, chainFrom: 14, cancel: 20 },
     recoil: { type: 'react', frames: 40, blend: 3,
       keys: [[0, P(G, { chP: -14, sp: -6, rAz: -75, rEl: 12, rRe: 0.75, bY: -125, bP: 25, pY: -0.08, hRx: 20, kR: 20 })], [12, P(G, { chP: -10, rAz: -60, rEl: 0, bY: -90, pY: -0.08 })], [40, G]],
       motion: [[0, -2], [10, 0]], bufferFrom: 26, chainFrom: 34, cancel: 36 },

@@ -21,23 +21,6 @@ export class Combat {
     return t.hurt.r;
   }
 
-  // varre a lâmina entre o frame anterior e o atual (sem "atravessar" o alvo)
-  sweep(att, t) {
-    const r = this.capsule(t) + (att.move.radius || 0.08);
-    const r2 = r * r;
-    for (let i = 1; i <= SUB; i++) {
-      const s = i / SUB;
-      a.lerpVectors(att.prevA, att.bladeA, s);
-      b.lerpVectors(att.prevB, att.bladeB, s);
-      if (segSegDist2(a, b, c0, c1) < r2) {
-        hitPt.lerpVectors(a, b, 0.7);
-        hitPt.y = Math.min(Math.max(hitPt.y, c0.y), c1.y);
-        return true;
-      }
-    }
-    return false;
-  }
-
   // Restrição física da lâmina: gira a arma em torno da mão para que ela pare na superfície
   // do corpo do outro personagem, no chão e nas paredes, em vez de atravessar.
   constrainBlade(c) {
@@ -48,34 +31,69 @@ export class Combat {
     const L = c.rig.tipZ * sc, L0 = c.rig.hiltZ * sc;
     c.wallContact = false; c.groundContact = false;
     const L1 = c.lastDir || (c.lastDir = d0.clone());
+    c.contact = null;
+    const br = c.move && c.move.radius ? c.move.radius : 0.06;
+    // colisores: corpo (cápsula vertical) e, com a guarda erguida, o escudo (cápsula no plano do escudo)
+    const cols = [];
     for (const t of [g.player, g.enemy]) {
       if (!t || t === c || t.dead) continue;
-      // golpe ativo que ainda não acertou este alvo: deixa a lâmina entrar para o acerto ser registrado
-      if (c.hitboxActive && !c.hitSet.has(t)) continue;
-      const R = t.hurt.r * 0.92;
-      cA.set(t.pos.x, t.hurt.y0, t.pos.z); cB.set(t.pos.x, t.hurt.y1, t.pos.z);
-      const inside = (dir) => {
-        h.copy(O).addScaledVector(dir, L0); tp.copy(O).addScaledVector(dir, L);
-        return segSegDist2(h, tp, cA, cB) < R * R;
-      };
-      if (!inside(d)) continue;
-      if (!inside(L1)) {
-        // trava a lâmina no ponto de contato: busca binária entre a direção anterior e a atual
-        let lo = 0, hi = 1;
-        for (let i = 0; i < 7; i++) {
-          const m = (lo + hi) / 2;
-          away.copy(L1).lerp(d, m).normalize();
-          if (inside(away)) hi = m; else lo = m;
-        }
-        d.copy(L1).lerp(d, lo).normalize();
-      } else {
-        // já começou dentro (corpos se aproximaram): empurra para fora em passos pequenos
-        for (let i = 0; i < 30 && inside(d); i++) {
-          const bs = L0 + (L - L0) * segST.s;
-          away.copy(O).addScaledVector(d, bs);
-          away.x -= t.pos.x; away.z -= t.pos.z; away.y = 0;
-          if (away.lengthSq() < 1e-6) away.set(-Math.sin(c.facing), 0, -Math.cos(c.facing));
-          d.addScaledVector(away.normalize(), 0.06).normalize();
+      const r = this.capsule(t);
+      cols.push({ t, kind: 'body', a: c0.clone(), b: c1.clone(), r: r + br });
+      if (t.isBlocking) {
+        const hl = t.rig.handL, ss = t.rig.o.scale;
+        const ctr = new THREE.Vector3(0, 0.0, 0.09).applyMatrix4(hl.matrixWorld);
+        const up = new THREE.Vector3(0, 1, 0).transformDirection(hl.matrixWorld).multiplyScalar(0.17 * ss);
+        cols.push({ t, kind: 'shield', a: ctr.clone().sub(up), b: ctr.clone().add(up), r: 0.2 * ss + br });
+      }
+    }
+    // as próprias pernas: a arma não atravessa o próprio corpo (só empurra, não conta acerto)
+    cols.push({ t: c, kind: 'self', a: new THREE.Vector3(c.pos.x, 0.05, c.pos.z), b: new THREE.Vector3(c.pos.x, 0.8 * sc, c.pos.z), r: 0.17 * sc });
+    const inside = (dir, col) => {
+      h.copy(O).addScaledVector(dir, L0); tp.copy(O).addScaledVector(dir, L);
+      return segSegDist2(h, tp, col.a, col.b) < col.r * col.r;
+    };
+    let best = 2, bestCol = null;
+    const bestDir = new THREE.Vector3();
+    for (const col of cols) {
+      // ponto de partida = direção do frame anterior; se o alvo se aproximou e ela ficou dentro,
+      // empurra para fora antes de varrer (a lâmina nunca "pula" através do corpo)
+      const start = L1.clone();
+      for (let i = 0; i < 40 && inside(start, col); i++) {
+        const bs = L0 + (L - L0) * segST.s;
+        away.copy(O).addScaledVector(start, bs).sub(col.kind === 'shield' ? col.a.clone().lerp(col.b, 0.5) : col.a);
+        away.y = col.kind === 'shield' ? away.y : 0;
+        if (away.lengthSq() < 1e-6) away.set(-Math.sin(c.facing), 0, -Math.cos(c.facing));
+        start.addScaledVector(away.normalize(), 0.05).normalize();
+      }
+      // varre o arco do frame anterior até o atual (golpes rápidos não atravessam)
+      let hit = -1;
+      for (let k = 1; k <= 12; k++) {
+        away.copy(start).lerp(d, k / 12).normalize();
+        if (inside(away, col)) { hit = k; break; }
+      }
+      if (hit < 0) continue;
+      let lo = (hit - 1) / 12, hi = hit / 12;
+      for (let i = 0; i < 9; i++) {
+        const m = (lo + hi) / 2;
+        away.copy(start).lerp(d, m).normalize();
+        if (inside(away, col)) hi = m; else lo = m;
+      }
+      away.copy(start).lerp(d, lo).normalize();
+      // o primeiro colisor tocado ao longo do arco vence
+      const ang = away.angleTo(L1);
+      if (ang < best) { best = ang; bestCol = col; bestDir.copy(away); }
+    }
+    if (bestCol) d.copy(bestDir); // a lâmina para exatamente na superfície
+    // contato = lâmina encostada (dentro da folga) num colisor; o escudo tem prioridade
+    if (c.hitboxActive) {
+      let cd = Infinity;
+      for (const col of cols) {
+        if (col.kind === 'self' || c.hitSet.has(col.t)) continue;
+        h.copy(O).addScaledVector(d, L0); tp.copy(O).addScaledVector(d, L);
+        const dist = Math.sqrt(segSegDist2(h, tp, col.a, col.b)) - col.r - (col.kind === 'shield' ? 0.03 : 0);
+        if (dist < 0.025 && dist < cd) {
+          cd = dist; c.contact = col.t; c.contactKind = col.kind;
+          c.contactPt.copy(h).lerp(tp, segST.s);
         }
       }
     }
@@ -119,9 +137,10 @@ export class Combat {
     for (const [att, t] of [[player, enemy], [enemy, player]]) {
       if (!att.stepped || !att.hitboxActive) continue;
       if (att.wallContact && att.move.bounce) { this.bounce(att, att.bladeB); continue; }
-      if (att.hitSet.has(t) || t.dead) continue;
-      if (t.invuln || t.iframes) continue; // i-frames: a hitbox continua viva e pode acertar depois
-      if (this.sweep(att, t)) this.resolve(att, t, att.move);
+      if (att.contact !== t || att.hitSet.has(t) || t.dead) continue;
+      if (t.invuln || t.iframes) continue; // i-frames: a lâmina para no corpo, mas sem dano
+      hitPt.copy(att.contactPt);
+      this.resolve(att, t, att.move);
     }
   }
 
@@ -142,7 +161,7 @@ export class Combat {
     }
 
     // BLOQUEIO
-    if (t.isBlocking && this.frontal(t, att, 80)) {
+    if (t.isBlocking && (att.contactKind === 'shield' || this.frontal(t, att, 80))) {
       const cost = m.stDmg * (1 - t.stability);
       t.stamina -= cost; t.regenDelay = 40;
       g.fx.burst(t.rig.shieldCenter(hitPt), 0xffc860, 10, 3);
@@ -158,6 +177,7 @@ export class Combat {
         g.sfx.play('block'); g.shake(m.heavyBlock ? 0.15 : 0.06);
         att.freeze = t.freeze = m.heavyBlock ? 6 : 4;
         if (m.bounce) { att.startAction('recoil'); att.freeze = 6; } // golpe leve rebate no escudo
+        else if (m.rebound) att.startRebound();
       }
       return;
     }
@@ -173,13 +193,14 @@ export class Combat {
     g.fx.burst(hitPt, 0x6e0a0a, 22, 4, sprayDir);
     g.sfx.play(m.poise >= 60 ? 'hitHeavy' : 'hit');
     g.shake(m.shake || 0.05);
+    if (m.rebound) att.startRebound(); // a arma bate no corpo e volta
     if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); return; }
     if (t.poise <= 0) {
       t.poise = t.maxPoise;
       t.facing = t.angleTo(att);
       t.startAction(m.poise * att.poiseMul >= 60 ? 'staggerHeavy' : 'stagger');
     }
-    // poise segurou: sem reação (armadura absorve) — o golpe continua
+    // poise segurou: sem reação (armadura absorve)
   }
 
   onEvent(ch, type) {

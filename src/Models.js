@@ -155,15 +155,17 @@ export function buildModel(rig, o) {
     add(P, cyl(0.195 * b, 0.235 * b, 0.2, 8, true, s > 0 ? 0.2 : -1.1, 0.9), M.plate, [0, -0.08, 0], [0, 0, 0], [1, 1, 0.82]);
   }
   if (!hollow) {
-    // bainha no quadril esquerdo e bolsa de couro no direito
-    const sg = new THREE.Group(); sg.position.set(0.185, 0.0, -0.05); sg.rotation.set(0.32, 0, 0.08); P.add(sg);
-    add(sg, cyl(0.03, 0.022, 0.72, 8), M.leather, [0, -0.36, 0], [0, 0, 0], [1.6, 1, 0.6]);
-    add(sg, cyl(0.034, 0.034, 0.06, 8), M.trim, [0, -0.7, 0], [0, 0, 0], [1.6, 1, 0.6]);
+    // bolsa de couro no quadril direito
     add(P, new THREE.BoxGeometry(0.1, 0.11, 0.06), M.leather, [-0.17, -0.04, 0.07], [0, 0.5, 0]);
   }
   const front = add(P, raggedPanel(0.2 * b, 0.18 * b, hollow ? 0.7 : 0.58, 6, 11), M.cloth, [0, 0.02, 0.145 * b]);
   const back = add(P, raggedPanel(0.24 * b, 0.22 * b, hollow ? 0.75 : 0.6, 7, 29), M.cloth, [0, 0.02, -0.14 * b]);
-  rig.cloth.push({ mesh: front, kind: 'front' }, { mesh: back, kind: 'back' });
+  const pf = new THREE.Group(); pf.position.copy(front.position); P.add(pf); front.position.set(0, 0, 0); pf.add(front);
+  const pb = new THREE.Group(); pb.position.copy(back.position); P.add(pb); back.position.set(0, 0, 0); pb.add(back);
+  rig.cloth.push({ mesh: pf, sign: -1, len: hollow ? 0.7 : 0.58 }, { mesh: pb, sign: 1, len: hollow ? 0.75 : 0.6 });
+  // âncora do volume do quadril/saia (o pano de trás não entra nele)
+  const butt = new THREE.Object3D(); butt.position.set(0, -0.3, -0.2 * b); P.add(butt);
+  rig.clothPts.push([butt, 0.025]);
 
   // ---- tronco
   add(rig.spine, lathe([[0.155 * b, -0.02], [0.158 * b, 0.1], [0.172 * b, 0.2]]), M.leather, [0, 0, 0], [0, 0, 0], [1, 1, 0.75]);
@@ -182,8 +184,11 @@ export function buildModel(rig, o) {
   } else {
     // capa rasgada nas costas
     const capeG = new THREE.Group(); capeG.position.set(0, 0.33, -0.15 * b); C.add(capeG);
-    add(capeG, raggedPanel(0.42 * b, 0.62 * b, 1.3, 9, 5), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
-    rig.cloth.push({ mesh: capeG, kind: 'cape', sway: 0 });
+    // capa em duas partes articuladas (ombros→quadril, quadril→canela)
+    add(capeG, raggedPanel(0.42 * b, 0.5 * b, 0.52, 1, 5), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
+    const lowG = new THREE.Group(); lowG.position.set(0, -0.5, 0); capeG.add(lowG);
+    add(lowG, raggedPanel(0.5 * b, 0.62 * b, 0.82, 9, 5), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
+    rig.cloth.push({ mesh: capeG, sign: 1, len: 0.5, cape: true, child: { mesh: lowG, sign: 1, len: 0.82, cape: true } });
   }
   // ombreiras em camadas
   for (const s of [-1, 1]) {

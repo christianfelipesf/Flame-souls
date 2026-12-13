@@ -7,7 +7,7 @@ import { buildModel } from './Models.js';
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _p = new THREE.Vector3();
 const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _d = new THREE.Vector3();
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _w = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const POLE_R = new THREE.Vector3(-0.6, -0.5, -0.6);
 const POLE_L = new THREE.Vector3(0.6, -0.5, -0.6);
@@ -32,6 +32,8 @@ export class Rig {
   constructor(o) {
     this.o = o;
     const bulk = o.bulk || 1;
+    this.cloth = []; // painéis de pano {mesh: pivô, sign: +1 atrás / -1 frente, len, child?}
+    this.clothPts = []; // [objeto, folga] volumes do corpo que o pano não pode atravessar
     this.root = new THREE.Group();
     const sg = new THREE.Group(); sg.scale.setScalar(o.scale); this.root.add(sg);
     this.scaled = sg;
@@ -56,7 +58,7 @@ export class Rig {
       return { hip, knee, foot };
     };
     this.legR = mkLeg(-1); this.legL = mkLeg(1);
-    this.cloth = []; // painéis de pano que balançam {mesh, kind}
+    for (const L of [this.legR, this.legL]) this.clothPts.push([L.hip, 0.11], [L.knee, 0.085], [L.foot, 0.075]);
     this.twoHand = false;
     buildModel(this, o);
   }
@@ -113,14 +115,30 @@ export class Rig {
     } else {
       this._arm(this.shL, p.lAz, p.lEl, p.lRe, POLE_L, this.uL, this.fL, this.handL, p.sY, p.sP, p.sR);
     }
-    // pano: frente acompanha a perna mais à frente, trás a mais atrás; capa pende na vertical
-    const fwdLeg = Math.min(p.hRx, p.hLx) * D - al, backLeg = Math.max(p.hRx, p.hLx) * D;
-    const lean = (p.sp + p.chP + p.pP) * D;
-    for (const c of this.cloth) {
-      if (c.kind === 'front') c.mesh.rotation.x = Math.min(0, fwdLeg * 0.85);
-      else if (c.kind === 'back') c.mesh.rotation.x = Math.max(0, backLeg * 0.85);
-      else if (c.kind === 'cape') c.mesh.rotation.x = Math.max(0.06, -lean + 0.1) + c.sway;
+  }
+
+  // Pano com mola + gravidade + colisão: cada painel gira em torno do seu pivô, tende à vertical do
+  // mundo, balança com o movimento e é empurrado para fora das pernas/quadril (nunca atravessa).
+  updateCloth(sway) {
+    for (const c of this.cloth) this._panel(c, sway);
+  }
+  _panel(c, sway) {
+    const g = c.mesh, par = g.parent;
+    c.a ??= 0; c.v ??= 0;
+    par.getWorldQuaternion(_q).invert();
+    _v.set(0, -1, 0).applyQuaternion(_q);
+    let target = Math.atan2(-_v.z, -_v.y);
+    if (c.sign > 0) target += c.cape ? sway : sway * 0.4;
+    c.v += (target - c.a) * 0.14; c.v *= 0.78; c.a += c.v;
+    let req = -Infinity;
+    for (const [obj, m] of this.clothPts) {
+      obj.getWorldPosition(_w); par.worldToLocal(_w);
+      const dy = _w.y - g.position.y, dz = _w.z - g.position.z;
+      if (-dy > 0.02 && -dy < c.len + 0.12) req = Math.max(req, Math.atan2(m - c.sign * dz, -dy));
     }
+    if (c.sign * c.a < req) { c.a = c.sign * req; if (c.sign * c.v < 0) c.v = 0; }
+    g.rotation.x = c.a;
+    if (c.child) { g.updateMatrixWorld(true); this._panel(c.child, sway); }
   }
 
   blade(outA, outB) {

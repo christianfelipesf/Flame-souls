@@ -38,7 +38,9 @@ export class Enemy extends Character {
     if (this.dead) { this.vel.multiplyScalar(0.8); return; }
     if (this.state === 'action') {
       // combo: varredura pode emendar num golpe de volta
-      if (this.moveName === 'sweep' && this.f === 60 && !p.dead && this.distTo(p) < 4 && Math.random() < 0.45) this.pick('backhand');
+      if ((this.moveName === 'sweep' && this.f === 60) || (this.moveName === 'rebound' && this.reboundFrom === 'sweep' && this.f === 16)) {
+        if (!p.dead && this.distTo(p) < 4 && Math.random() < 0.45) this.pick('backhand');
+      }
       return;
     }
     if (!this.game.started) { this.locomote(0, 0, 0, null, 0); return; }

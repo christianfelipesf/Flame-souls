@@ -54,6 +54,12 @@ export class Player extends Character {
     return Math.abs(angleDiff(this.facing, this.angleTo(e))) < 60 * DEG;
   }
 
+  // durante o hitstop os comandos entram no buffer (não se perdem)
+  onFrozen() {
+    const inp = this.game.input;
+    for (const e of ['light', 'heavy', 'roll', 'parry']) if (inp.has(e) && this.state === 'action') this.queued = e;
+  }
+
   canBackstab() {
     const e = this.target;
     if (!e || e.invuln || this.distTo(e) > 1.8) return false;
@@ -64,7 +70,8 @@ export class Player extends Character {
   tryAction(e) {
     if (this.dead) return false;
     if (this.stamina <= 0) return false; // sem stamina: nada acontece (vulnerável)
-    const prev = this.state === 'action' ? this.moveName : null;
+    let prev = this.state === 'action' ? this.moveName : null;
+    if (prev === 'rebound') prev = this.reboundFrom; // combo continua a partir do rebote
     if (e === 'light') {
       if (this.canRiposte()) {
         const en = this.target;
