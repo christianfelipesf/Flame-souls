@@ -5,7 +5,7 @@ import { DT, DEG, angleDiff } from './util.js';
 const CFG = {
   rig: {
     style: 'knight', scale: 1, bulk: 1, shield: true,
-    weapon: { type: 'sword', len: 0.92, width: 0.055, guard: 0.1, cross: 0.2 },
+    weapon: { type: 'sword', len: 0.92, width: 0.055, guard: 0.1, cross: 0.2, grip: 0.22 },
   },
   base: PGUARD, blockPose: PBLOCK, moves: PLAYER_MOVES,
   radius: 0.37, mass: 1, hurt: { r: 0.29, y0: 0.25, y1: 1.68 },
@@ -30,8 +30,10 @@ export class Player extends Character {
     this.startBlend(10);
   }
   get shieldReady() { return !this.twoHand; }
-  get dmgMul() { return this.twoHand ? 1.35 : 1; }
-  get poiseMul() { return this.twoHand ? 1.4 : 1; }
+  // duas mãos: um pouco mais de dano e equilíbrio, mas cada golpe cansa mais e não há escudo nem aparar
+  get dmgMul() { return this.twoHand ? 1.12 : 1; }
+  get poiseMul() { return this.twoHand ? 1.2 : 1; }
+  get staminaMul() { return this.twoHand ? 1.2 : 1; }
 
   freePose(dst) {
     super.freePose(dst);

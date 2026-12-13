@@ -145,7 +145,8 @@ export class Rig {
     this._arm(this.shR, p.rAz, p.rEl, p.rRe, POLE_R, this.uR, this.fR, this.handR, p.bY, p.bP, p.bR);
     if (this.twoHand) {
       // mão esquerda segura o cabo logo abaixo da direita
-      _v.set(0, 0, -0.1).applyQuaternion(this.handR.quaternion).add(this.handR.position).sub(this.shL);
+      // mão esquerda logo atrás da direita, no cabo (entre a manopla direita e o pomo)
+      _v.set(0, 0, -(this.o.weapon?.grip ? 0.125 : 0.1)).applyQuaternion(this.handR.quaternion).add(this.handR.position).sub(this.shL);
       const len = _v.length();
       this._arm(this.shL, Math.atan2(_v.x, _v.z) / D, Math.asin(clamp(_v.y / len, -1, 1)) / D, len / (this.ua + this.fa), POLE_L, this.uL, this.fL, this.handL, 0, 0, 0);
       this.handL.quaternion.copy(this.handR.quaternion);

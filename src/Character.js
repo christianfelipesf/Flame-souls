@@ -69,7 +69,7 @@ export class Character {
     this.moveDir = opts.dir !== undefined ? opts.dir : this.facing;
     this.hitSet.clear(); this.queued = null;
     if (mv.stamina) {
-      this.stamina = Math.max(0, this.stamina - mv.stamina);
+      this.stamina = Math.max(0, this.stamina - mv.stamina * (this.staminaMul || 1));
       this.regenDelay = this.stamina <= 0 ? 80 : 32; // exausto: espera maior para regenerar
     }
     this.startBlend(mv.blend !== undefined ? mv.blend : 4);

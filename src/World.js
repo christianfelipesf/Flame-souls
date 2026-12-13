@@ -359,26 +359,8 @@ export class World {
       this.cyl(x, z, 0.8, h);
     }
 
-    // ---- montanha, picos e céu (só visual, abaixo/fora do alcance)
-    const rockM = new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 1, flatShading: true });
-    const snowM = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: 0.9, flatShading: true });
-    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(67, 115, 140, 16, 3), rockM);
-    cliff.position.set(2, -70.2, 13); S.add(cliff);
-    let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + rnd() * 0.3, d = 170 + rnd() * 140, h = 70 + rnd() * 110, r = 50 + rnd() * 50;
-      const x = 2 + Math.sin(a) * (d + 20), z = 13 + Math.cos(a) * (d + 20), y = -140;
-      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h + 140, 7), rockM); m.position.set(x, y + (h + 140) / 2, z); m.rotation.y = rnd() * 3; S.add(m);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, (h + 140) * 0.32, 7), snowM); cap.position.set(x, y + (h + 140) * 0.84 + 0.5, z); cap.rotation.y = m.rotation.y; S.add(cap);
-    }
-    // céu em gradiente
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 12), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: {},
-      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 top = vec3(0.23,0.27,0.34); vec3 hor = vec3(0.66,0.62,0.58); vec3 low = vec3(0.34,0.35,0.38); vec3 c = h > 0.0 ? mix(hor, top, pow(h, 0.55)) : mix(hor, low, min(1.0, -h * 4.0)); gl_FragColor = vec4(c, 1.0); }',
-    }));
-    sky.renderOrder = -1; S.add(sky); this.sky = sky;
+    // ---- paisagem (só visual): rochedo do castelo, cordilheira com neve, mar de nuvens e céu
+    this.buildScenery(S);
 
     // ---- luz: céu nublado ao entardecer, sem sombras
     S.add(new THREE.HemisphereLight(0xb8c2d2, 0x4a4036, 1.7));
@@ -388,8 +370,126 @@ export class World {
     const pmrem = new THREE.PMREMGenerator(renderer);
     S.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     S.environmentIntensity = 0.26;
-    S.background = new THREE.Color(0x8e8c8a);
-    S.fog = new THREE.Fog(0x9a958e, 40, 320);
+    S.background = new THREE.Color(0xa49a90);
+    // névoa longa da cor do horizonte: a cordilheira desbota com a distância (perspectiva aérea)
+    S.fog = new THREE.Fog(0xa89e94, 70, 950);
+  }
+
+  // ------------------------------------------------------------------ paisagem
+  buildScenery(S) {
+    // ruído de valor 2D determinístico + fbm (para relevo)
+    const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+    const vnoise = (x, y) => {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    };
+    const ridged = (x, y, o = 5) => { let v = 0, a = 0.5, f = 1, w = 1; for (let i = 0; i < o; i++) { let n = 1 - Math.abs(vnoise(x * f, y * f) * 2 - 1); n *= n * w; w = Math.min(1, n * 1.6); v += a * n; f *= 2.1; a *= 0.5; } return v; };
+    const fbm = (x, y, o = 5) => { let v = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { v += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; } return v; };
+    const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const rockA = new THREE.Color(0x3f3c39), rockB = new THREE.Color(0x67615a), snow = new THREE.Color(0xf2f5fa), tmp = new THREE.Color();
+    const CX = 2, CZ = 13;
+
+    // rochedo do castelo: o topo segue exatamente o contorno do piso (pátio + ala oeste + estrada)
+    // e a encosta se abre para baixo, irregular e em estratos, até sumir no mar de nuvens
+    {
+      const inside = (x, z) => (x > -41.8 && x < 46 && z > -31.8 && z < 26) || (x > -7.2 && x < 7.2 && z > 25 && z < 58.2);
+      const NS = 180, g = new THREE.CylinderGeometry(1, 1, 160, NS, 24, true);
+      const P = g.attributes.position, col = new Float32Array(P.count * 3), edge = new Map();
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), z = P.getZ(i), y = P.getY(i) - 80, ang = Math.atan2(z, x);
+        const key = Math.round(ang * 1000);
+        if (!edge.has(key)) { let t = 0; while (inside(CX + Math.cos(ang) * (t + 0.25), CZ + Math.sin(ang) * (t + 0.25))) t += 0.25; edge.set(key, t + 0.5); }
+        const R = edge.get(key), dep = -y, k = sstep(0, 10, dep);
+        const n = fbm(Math.cos(ang) * 5 + 9, Math.sin(ang) * 5 + y * 0.04, 4);
+        const r = R + dep * 0.32 + (n - 0.4) * 16 * k + Math.sin(y * 0.6 + n * 7) * 0.5 * k;
+        P.setXYZ(i, Math.cos(ang) * r, y - 0.03, Math.sin(ang) * r);
+        tmp.copy(rockA).lerp(rockB, clamp(n * 1.4 - 0.2 + Math.sin(y * 0.9) * 0.15, 0, 1));
+        col.set([tmp.r, tmp.g, tmp.b], i * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+      m.position.set(CX, 0, CZ); S.add(m);
+    }
+
+    // cordilheira: anel de relevo (cristas com neve acima de certa altura e onde a encosta é suave)
+    const ring = (r0, r1, nt, nr, base, amp, seed, snowLine) => {
+      const pos = [], idx = [];
+      for (let j = 0; j <= nr; j++) {
+        const r = r0 + (r1 - r0) * (j / nr) ** 1.2;
+        for (let i = 0; i <= nt; i++) {
+          const th = (i / nt) * Math.PI * 2, cx = Math.cos(th), cz = Math.sin(th);
+          const env = sstep(r0, r0 + (r1 - r0) * 0.3, r) * (1 - 0.55 * sstep(r0 + (r1 - r0) * 0.75, r1, r));
+          const big = fbm(cx * 2.2 + seed, cz * 2.2 + r * 0.004, 3);
+          const h = env * (ridged(cx * r * 0.0042 + seed, cz * r * 0.0042, 6) * 0.8 + big * 0.55) * amp;
+          pos.push(CX + cx * r, base + h, CZ + cz * r);
+        }
+      }
+      for (let j = 0; j < nr; j++) for (let i = 0; i < nt; i++) {
+        const a = j * (nt + 1) + i, b = a + 1, c = a + nt + 1, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const N = g.attributes.normal, col = new Float32Array(pos.length);
+      for (let k = 0; k < pos.length / 3; k++) {
+        const y = pos[k * 3 + 1], ny = N.getY(k);
+        const sn = sstep(snowLine - 15, snowLine + 15, y + (hash(k, seed) - 0.5) * 18) * sstep(0.25, 0.55, ny);
+        tmp.copy(rockA).lerp(rockB, hash(k * 0.37, 3) * 0.6).lerp(snow, sn);
+        col.set([tmp.r, tmp.g, tmp.b], k * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
+    };
+    ring(250, 640, 240, 44, -110, 250, 3.1, 25);  // cordilheira próxima
+    ring(680, 900, 160, 14, -90, 380, 8.7, 70);   // picos distantes (quase só silhueta na névoa)
+
+    // mar de nuvens lá embaixo (o castelo fica acima delas)
+    this.cloudMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false,
+      uniforms: { t: { value: 0 }, hor: { value: new THREE.Color(0xa89e94) }, sun: { value: new THREE.Vector3(-40, 30, 60).normalize() } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; uniform float t; uniform vec3 hor; uniform vec3 sun;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){
+          vec2 p = vW.xz * 0.012 + vec2(t * 0.004, t * 0.002);
+          float v = n(p) * 0.5 + n(p * 2.1 + 3.0) * 0.28 + n(p * 4.3 - t * 0.01) * 0.14;
+          float d = length(vW.xz - cameraPosition.xz);
+          vec3 lit = mix(vec3(0.62,0.62,0.66), vec3(0.98,0.9,0.82), smoothstep(0.35, 0.8, v));
+          vec3 c = mix(lit, hor, smoothstep(150.0, 850.0, d));
+          float a = smoothstep(0.22, 0.6, v) * (1.0 - smoothstep(700.0, 900.0, d));
+          gl_FragColor = vec4(c, a * 0.92); }`,
+    });
+    for (const [y, s] of [[-62, 1], [-48, 0.6]]) {
+      const c = new THREE.Mesh(new THREE.CircleGeometry(950, 48), this.cloudMat);
+      c.rotation.x = -Math.PI / 2; c.position.set(CX, y, CZ); c.scale.setScalar(s === 1 ? 1 : 1.02); c.renderOrder = 2; S.add(c);
+    }
+
+    // céu: gradiente de entardecer, brilho em volta do sol e faixas de nuvem altas
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { sun: { value: new THREE.Vector3(-40, 30, 60).normalize() } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec3 vP; uniform vec3 sun;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){ vec3 d = normalize(vP); float y = d.y;
+          vec3 top = vec3(0.19,0.23,0.32), hor = vec3(0.66,0.62,0.58), low = vec3(0.5,0.48,0.47);
+          vec3 c = y > 0.0 ? mix(hor, top, pow(y, 0.5)) : mix(hor, low, min(1.0, -y * 3.0));
+          float s = max(dot(d, sun), 0.0);
+          c += vec3(1.0,0.62,0.3) * (pow(s, 8.0) * 0.35 + pow(s, 60.0) * 0.5) + vec3(1.0,0.9,0.7) * smoothstep(0.9985, 0.9995, s);
+          // nuvens altas esticadas
+          vec2 q = d.xz / max(y + 0.12, 0.05) * vec2(1.2, 3.0);
+          float cl = n(q * 0.9) * 0.6 + n(q * 2.3 + 7.0) * 0.4;
+          cl = smoothstep(0.55, 0.85, cl) * smoothstep(0.02, 0.2, y) * (1.0 - smoothstep(0.5, 0.9, y));
+          c = mix(c, mix(vec3(0.78,0.7,0.66), vec3(1.0,0.78,0.6), pow(s, 4.0)), cl * 0.55);
+          gl_FragColor = vec4(c, 1.0); }`,
+    }));
+    sky.renderOrder = -1; S.add(sky); this.sky = sky;
   }
 
   // ------------------------------------------------------------------ fogo
@@ -573,6 +673,7 @@ export class World {
     this.flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 17 + i * 1.7) * 0.15; });
     if (camPos) this.sky.position.copy(camPos);
     this.fogMat.uniforms.t.value = t;
+    if (this.cloudMat) this.cloudMat.uniforms.t.value = t;
     for (const f of this.fogs) f.mesh.visible = f.on;
   }
 }
