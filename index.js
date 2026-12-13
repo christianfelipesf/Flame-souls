@@ -1,24 +1,25 @@
 // Entry point: loop de passo fixo a 60 Hz (timings de frame determinísticos), render a cada rAF.
 import * as THREE from 'three';
 import { DT } from './src/util.js';
-import { buildArena } from './src/Arena.js';
+import { World } from './src/World.js';
 import { Player } from './src/Player.js';
-import { Enemy } from './src/Enemy.js';
+import { Enemy, Skeleton, Archer, Giant } from './src/Enemy.js';
 import { Combat } from './src/Combat.js';
 import { InputManager } from './src/InputManager.js';
 import { CameraRig } from './src/CameraRig.js';
 import { UI } from './src/UI.js';
 import { Effects } from './src/Effects.js';
 import { Sfx } from './src/Audio.js';
+import { cleanRig } from './src/Models.js';
 
 const mobile = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.1;
 document.getElementById('app').appendChild(renderer.domElement);
-const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 900);
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -29,19 +30,35 @@ const game = {
   onEvent: (ch, type) => game.combat.onEvent(ch, type),
   shake: (a) => game.cam.shake(a),
 };
-const arenaTick = buildArena(game.scene, renderer);
+game.world = new World(game.scene, renderer);
 game.sfx = new Sfx();
 game.input = new InputManager(renderer.domElement);
-game.cam = new CameraRig(camera);
+game.cam = new CameraRig(camera); game.cam.world = game.world;
 game.fx = new Effects(game.scene);
 game.ui = new UI();
-game.player = new Player(game);
-game.enemy = new Enemy(game);
 game.combat = new Combat(game);
+game.player = new Player(game);
+// pátio: esqueletos com espada e escudo + arqueiros atrás das muretas
+game.boss = new Enemy(game, [0, -22, 0]);
+game.giant = new Giant(game, [33, 8, -Math.PI / 2]);
+game.enemies = [
+  game.boss, game.giant,
+  new Skeleton(game, [-6, 11, 0]), new Skeleton(game, [6, 6.5, 0]), new Skeleton(game, [-3, -1.5, 0]), new Skeleton(game, [10, 11, -Math.PI / 2]),
+  new Archer(game, [-11.5, -5.6, 0]), new Archer(game, [11.5, -5.6, 0]),
+];
+game.chars = [game.player, ...game.enemies];
+game.enemy = game.boss; // compatibilidade (debug/HUD)
+game.combat.game = game;
 
+const SPAWN = [0, 21, Math.PI];
 function restart() {
-  game.player.reset(0, 5, Math.PI);
-  game.enemy.reset(0, -4, 0);
+  game.player.reset(...SPAWN);
+  cleanRig(game.player.rig);
+  for (const e of game.enemies) e.reset();
+  game.combat.clearArrows();
+  game.fx.clearDecals();
+  game.world.fog.on = false; game.world.fogShow = true;
+  game.bossFight = null;
   game.cam.snap(game.player);
   game.over = 0;
   game.ui.show('', '');
@@ -60,34 +77,61 @@ function start() {
 overlay.addEventListener('click', start);
 overlay.addEventListener('touchend', (e) => { e.preventDefault(); document.body.classList.add('touch'); start(); });
 
-// separação entre personagens (o inimigo, mais pesado, empurra mais)
+// separação entre corpos (o mais pesado empurra mais) e depois de novo contra o mundo
 function separate(a, b) {
+  if (a.dead || b.dead) return;
   const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
   const d = Math.hypot(dx, dz), min = a.radius + b.radius;
-  if (d < min && d > 1e-4 && !a.dead && !b.dead) {
-    const push = (min - d), nx = dx / d, nz = dz / d;
-    a.pos.x -= nx * push * 0.8; a.pos.z -= nz * push * 0.8;
-    b.pos.x += nx * push * 0.2; b.pos.z += nz * push * 0.2;
+  if (d < min && d > 1e-4) {
+    const push = (min - d), nx = dx / d, nz = dz / d, wa = b.mass / (a.mass + b.mass);
+    a.pos.x -= nx * push * wa; a.pos.z -= nz * push * wa;
+    b.pos.x += nx * push * (1 - wa); b.pos.z += nz * push * (1 - wa);
+  }
+}
+
+// ativa/desativa personagens longe do jogador (economia no celular)
+function cull() {
+  const p = game.player.pos;
+  for (const e of game.enemies) {
+    const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+    e.rig.root.visible = d < 60;
+    e.asleep = d > 45 && !e.active;
   }
 }
 
 function tick() {
-  const g = game, inp = g.input;
+  const g = game, inp = g.input, W = g.world;
   inp.update();
   if (inp.debugToggle !== g.debug) g.debug = inp.debugToggle;
   if (inp.has('restart') || (g.over > 150 && (inp.has('light') || inp.has('roll')))) { restart(); return; }
   if (!g.started) inp.events.clear();
   g.time += DT;
+  cull();
   g.player.step();
-  g.enemy.step();
-  separate(g.player, g.enemy);
+  for (const e of g.enemies) if (!e.asleep) e.step();
+  const C = g.chars;
+  for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) separate(C[i], C[j]);
+  for (const c of C) W.collideCircle(c.pos, c.radius);
   g.combat.step();
   g.fx.step();
-  if (!g.over && (g.player.dead || g.enemy.dead)) {
+
+  // névoa do chefe: ao atravessar, fecha atrás; some com o chefe morto
+  const pz = g.player.pos.z, px = g.player.pos.x;
+  if (!g.boss.dead && !W.fog.on && pz < -9.4 && Math.abs(px) < 10) { W.fog.on = true; g.sfx.play('fog'); g.bossFight = g.boss; }
+  if (g.boss.dead) { W.fog.on = false; W.fogShow = false; }
+  const inGiant = px > 16.4 && px < 44.2 && pz > -8.2 && pz < 24.2;
+  if (!g.giant.dead && inGiant) g.bossFight = g.giant;
+  else if (g.bossFight === g.giant && !inGiant) g.bossFight = null;
+  const bf = g.bossFight;
+  if (bf?.dead && !bf.announced) {
+    bf.announced = true;
+    const txt = bf === g.giant ? 'GIGANTE ABATIDO' : 'INIMIGO ABATIDO';
+    setTimeout(() => { if (!g.player.dead) { g.ui.show(txt, '', 'won'); setTimeout(() => !g.player.dead && g.ui.show('', ''), 3500); } }, 900);
+  }
+
+  if (!g.over && g.player.dead) {
     g.over = 1;
-    setTimeout(() => g.player.dead
-      ? g.ui.show('VOCÊ MORREU', 'R ou toque em Leve para recomeçar', 'died')
-      : g.ui.show('INIMIGO ABATIDO', 'R ou toque em Leve para recomeçar', 'won'), 900);
+    setTimeout(() => g.ui.show('VOCÊ MORREU', 'R ou toque em Leve para recomeçar', 'died'), 900);
   } else if (g.over) g.over++;
 }
 
@@ -99,12 +143,14 @@ function frame(now) {
   let n = 0;
   while (acc >= DT && n < 6) { tick(); acc -= DT; n++; }
   if (n === 6) acc = 0;
-  game.cam.update(dt, game.player, game.enemy, game.input.consumeLook(), game.player.lockOn && !game.enemy.dead);
-  game.fx.debug([game.player, game.enemy], game.debug);
+  const p = game.player, t = p.target;
+  game.cam.update(dt, p, t || p, game.input.consumeLook(), p.lockOn && !!t);
+  game.fx.debug(game.chars.filter((c) => c.rig.root.visible && c.pos.distanceTo(p.pos) < 12), game.debug);
   game.ui.update(game, camera);
-  arenaTick(now / 1000);
+  game.world.tick(now / 1000, camera.position);
   renderer.render(game.scene, camera);
 }
 requestAnimationFrame(frame);
 game.tick = tick;
+game.renderer = renderer;
 window.__game = game; // depuração no console

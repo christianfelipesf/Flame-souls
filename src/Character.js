@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Rig } from './Rig.js';
 import { makePose, copyPose, lerpPose, sampleKeys } from './Pose.js';
 import { makeReactions } from './Moves.js';
-import { DEG, DT, clamp, curve, approachAngle, EASE } from './util.js';
+import { DEG, DT, clamp, curve, approachAngle, angleDiff, EASE } from './util.js';
 
 export const ARENA = 10; // meia-largura da sala
 
@@ -21,6 +21,7 @@ export class Character {
     this.hurt = cfg.hurt; // {r, y0, y1}
     this.maxHp = cfg.hp; this.maxStamina = cfg.stamina; this.maxPoise = cfg.poise;
     this.stability = cfg.stability || 0;
+    this.mass = cfg.mass || 1;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.tgt = makePose(); this.out = makePose(this.base); this.from = makePose(this.base);
     this.bladeA = new THREE.Vector3(); this.bladeB = new THREE.Vector3();
@@ -37,7 +38,7 @@ export class Character {
     this.regenDelay = 0; this.poiseTimer = 0; this.walkPhase = 0; this.blockW = 0;
     this.queued = null; this.pendingDeath = false; this.sprinting = false; this.blocking = false;
     copyPose(this.out, this.base); copyPose(this.from, this.base); this.blendT = 1; this.blendDur = 1;
-    this.stepped = false; this.lastDir = null; this.clothSway = 0;
+    this.stepped = false; this.lastDir = null; this.clothSway = 0; this.headYaw = 0; this.victim = null; this.hitSet.clear();
     this.animate();
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
   }
@@ -109,9 +110,7 @@ export class Character {
     if (this.state === 'action') this.stepAction();
     this.stepResources();
     this.pos.addScaledVector(this.vel, DT);
-    const lim = ARENA - this.radius;
-    this.pos.x = clamp(this.pos.x, -lim, lim);
-    this.pos.z = clamp(this.pos.z, -lim, lim);
+    this.game.world?.collideCircle(this.pos, this.radius);
     this.animate();
   }
 
@@ -202,13 +201,26 @@ export class Character {
     this.rig.apply(this.out);
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y = this.facing;
+    this.lookAt();
     this.rig.root.updateMatrixWorld(true);
+    this.rig.updateCaps();
     this.clothSway += (Math.min(0.6, spd * 0.1) - this.clothSway) * 0.08;
     this.rig.updateCloth(this.clothSway);
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
     this.rig.blade(this.bladeA, this.bladeB);
     this.game.combat?.constrainBlade(this);
   }
+
+  // cabeça acompanha o alvo (como uma pessoa olhando o oponente)
+  lookAt() {
+    const t = this.lookTarget, n = this.rig.neck;
+    let want = 0;
+    if (t && !t.dead && !this.dead && this.state !== 'action') want = clamp(angleDiff(this.facing, this.angleTo(t)), -1.0, 1.0) * 0.8;
+    else if (t && !t.dead && this.move && this.move.type === 'attack') want = clamp(angleDiff(this.facing, this.angleTo(t)), -0.6, 0.6) * 0.5;
+    this.headYaw = (this.headYaw || 0) + (want - (this.headYaw || 0)) * 0.12;
+    n.rotation.y += this.headYaw;
+  }
+  get lookTarget() { return null; }
 
   // subclasses
   control() {}

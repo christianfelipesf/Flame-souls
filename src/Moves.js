@@ -29,6 +29,7 @@ function slow(m, k) {
 }
 
 // ------------------------------------------------------------------ JOGADOR
+export { slow };
 export const PGUARD = P(null, {
   pY: -0.05, pYaw: -12, sp: 8, chY: 10, chP: 4, nk: -10,
   hRx: 12, hRz: -4, kR: 10, hLx: -14, hLz: 5, kL: 12,
@@ -256,3 +257,49 @@ export function makeReactions(G) {
     deathDown: { type: 'dead', frames: 10, blend: 4, hold: true, invuln: true, keys: [[0, down], [10, down]] },
   };
 }
+
+// ------------------------------------------------------------------ ESQUELETOS
+// Espadachim: mesmos golpes do cavaleiro (corpo do mesmo tamanho), um pouco mais lentos e aparáveis.
+const cloneMove = (m, extra) => ({ ...m, ...extra, keys: m.keys.slice(), motion: m.motion && m.motion.slice() });
+export const SKELETON_MOVES = {
+  slash1: slow(cloneMove(PLAYER_MOVES.light1, { dmg: 58, poise: 22, stDmg: 30, parryable: true, bufferFrom: 999, chainFrom: 999 }), 1.08),
+  slash2: slow(cloneMove(PLAYER_MOVES.light2, { dmg: 62, poise: 22, stDmg: 30, parryable: true, bufferFrom: 999, chainFrom: 999 }), 1.08),
+  chop: slow(cloneMove(PLAYER_MOVES.heavy, { dmg: 92, poise: 40, stDmg: 46, parryable: true, ha: null, bufferFrom: 999, chainFrom: 999 }), 1.1),
+  backstep: cloneMove(PLAYER_MOVES.backstep, {}),
+};
+
+// Arqueiro: arco na mão esquerda, puxa a corda até o rosto, solta no frame do evento.
+export const AGUARD = P(PGUARD, {
+  pYaw: 0, chY: 0, rAz: -20, rEl: -60, rRe: 0.85, bY: 0, bP: -60, bR: 0,
+  lAz: 22, lEl: -48, lRe: 0.85, sY: 0, sP: -55, sR: 0,
+});
+const A_RAISE = P(AGUARD, { chY: -28, pYaw: -20, lAz: 30, lEl: 12, lRe: 0.98, sY: 26, sP: 2, sR: 0, rAz: 42, rEl: 20, rRe: 0.66, bY: 40, bP: 10, hLx: -18, hRx: 14, kL: 14 });
+const A_DRAW = P(A_RAISE, { rAz: 26, rEl: 32, rRe: 0.42, bY: 30, chY: -32, sp: 4 });
+const A_LOOSE = P(A_DRAW, { rAz: -10, rEl: 30, rRe: 0.6, bY: -20 });
+export const ARCHER_MOVES = {
+  shoot: {
+    type: 'shoot', frames: 78, stamina: 12,
+    keys: [[0, AGUARD], [16, A_RAISE, 'out'], [34, A_DRAW, 'io'], [44, A_DRAW], [47, A_LOOSE, 'out'], [78, AGUARD]],
+    track: [0, 43], trackRate: 4,
+    events: [{ f: 8, type: 'nock' }, { f: 44, type: 'arrow' }],
+  },
+  backstep: cloneMove(PLAYER_MOVES.backstep, { keys: [[0, AGUARD], [5, P(AGUARD, { sp: -6, chP: -8, pY: -0.08, hRx: 30, kR: 20, hLx: 10, kL: 25 }), 'out'], [16, P(AGUARD, { sp: -6, pY: -0.08 })], [32, AGUARD]] }),
+};
+
+// ------------------------------------------------------------------ GIGANTE
+// Usa a mesma mecânica do chefe, mais lento e devastador; pisão e impactos geram onda de choque.
+const ST_UP = P(EGUARD, { hRx: -78, kR: 88, pY: 0.02, chP: -10, sp: 8, hLx: 6, kL: 16, rAz: -48, rEl: -30, lAz: 50, lEl: -10, nk: -10 });
+const ST_DOWN = P(EGUARD, { hRx: 18, kR: 6, pY: -0.2, chP: 16, sp: 24, hLx: -24, kL: 40, rAz: -40, rEl: -40, lAz: 42, lEl: -30 });
+const gm = (name, extra, k) => slow(cloneMove(ENEMY_MOVES[name], extra), k);
+export const GIANT_MOVES = {
+  sweep: gm('sweep', { dmg: 190, poise: 90, stDmg: 120, parryable: false, ha: [0, 92], radius: 0.16 }, 1.15),
+  backhand: gm('backhand', { dmg: 160, poise: 80, stDmg: 100, parryable: false, ha: [0, 74], radius: 0.16 }, 1.15),
+  slam: gm('slam', { dmg: 240, poise: 120, stDmg: 140, ha: [0, 112], radius: 0.18 }, 1.1),
+  leap: gm('leap', { dmg: 220, poise: 120, stDmg: 140, ha: [0, 112], radius: 0.18 }, 1.15),
+  stomp: {
+    type: 'attack', frames: 96, stamina: 30, sfx: ['heavySwing', 50], ha: [0, 96],
+    keys: [[0, EGUARD], [30, ST_UP, 'out'], [46, ST_UP], [54, ST_DOWN, 'in3'], [76, ST_DOWN], [96, EGUARD]],
+    track: [0, 40], trackRate: 2.5,
+    events: [{ f: 54, type: 'stomp' }],
+  },
+};
