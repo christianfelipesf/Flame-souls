@@ -1,2 +1,65 @@
-# Flame-souls
-dark souls
+# Flame Souls — protótipo de combate
+
+Protótipo de combate corpo a corpo 3D em Three.js inspirado no estilo soulslike: peso, timing,
+stamina, rolagem com i-frames e compromisso das ações. Gráficos low-poly mínimos, roda leve no mobile.
+
+## Rodar
+
+Precisa de um servidor estático (módulos ES6 não carregam via `file://`):
+
+```bash
+python3 -m http.server 8000
+# abrir http://localhost:8000
+```
+
+Three.js vem via importmap (jsDelivr).
+
+## Controles
+
+| Teclado / mouse | Ação |
+|---|---|
+| WASD | mover |
+| Espaço / Shift | toque: rolar (sem direção: passo atrás) · segurar: correr |
+| Clique esq. / J | ataque leve (R1), encadeia 2 golpes |
+| Clique dir. / K | ataque pesado (R2), com hyper armor |
+| E (segurar) | levantar escudo |
+| F | aparar (parry) → ataque leve no inimigo atordoado = riposte |
+| Q / Tab | lock-on |
+| Mouse / setas | câmera |
+| H | mostra hitboxes e estado/frames |
+| R | recomeçar |
+
+Mobile: joystick dinâmico na metade esquerda, arrastar na direita gira a câmera, botões Leve / Pesado /
+Rolar (segurar = correr) / Escudo / Aparar / Lock.
+
+## Sistemas
+
+- **Passo fixo 60 Hz**: todo golpe é definido em frames (startup, ativos, recovery) em `src/Moves.js`.
+- **Stamina**: tudo gasta. Regenera só fora de ação (mais devagar com escudo erguido). Dá para agir com
+  1 de stamina, mas ao zerar a regeneração demora mais e você fica sem rolar/atacar/correr.
+- **Rolagem**: i-frames reais (frames 4–25 de 44), direção pelo input, recuperação antes de poder agir.
+- **Ataques**: sem cancelamento livre; input entra num buffer e só sai no frame de encadeamento.
+  Tracking limitado no início do golpe, hitstop ao acertar.
+- **Poise / hyper armor**: cada acerto reduz poise; enquanto segura, não há reação. Ao quebrar → stagger.
+  Hyper armor (pesados e golpes do inimigo) reduz o dano de poise pela metade. Poise volta após ~3 s sem apanhar.
+- **Escudo**: bloqueio frontal custa stamina (estabilidade 55%); stamina negativa = guard break.
+  Parry com janela curta; golpe pesado de cima do inimigo não pode ser aparado.
+- **Hitboxes**: segmento da lâmina (cabo → ponta) em espaço de mundo, varrido entre o frame anterior e o
+  atual (sem atravessar o alvo), testado contra a cápsula do alvo.
+- **Inimigo**: varredura (com golpe de volta opcional), golpe de cima atrasado e estocada com investida.
+  Tem stamina e poise próprios; IA persegue, rodeia e ataca em intervalos.
+
+## Estrutura
+
+```
+index.html        HUD, controles de toque, importmap
+index.js          loop de passo fixo, montagem da cena
+src/Rig.js        humanoide low-poly procedural (pernas FK, braços IK)
+src/Pose.js       formato de pose e interpolação de keyframes
+src/Moves.js      dados de golpes, reações e poses
+src/Character.js  base: ações por frame, stamina, poise, blending, locomoção
+src/Player.js     input → ações, buffer, lock-on, riposte
+src/Enemy.js      IA
+src/Combat.js     detecção de acerto e resolução (i-frames, parry, bloqueio, dano, poise)
+src/InputManager.js, CameraRig.js, UI.js, Effects.js, Audio.js, Arena.js
+```
