@@ -1,6 +1,7 @@
 // Modelos dos personagens: cavaleiros de armadura de placas com sombreamento suave e metal PBR.
 // Tudo gerado em código (geometrias de revolução, extrusões e texturas em canvas): nada para baixar.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V2 = (r, y) => new THREE.Vector2(r, y);
 const lathe = (pts, seg = 16) => new THREE.LatheGeometry(pts.map(([r, y]) => V2(r, y)), seg);
@@ -76,13 +77,43 @@ export function blobShadow(radius) {
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2),
     new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.015;
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.015; m.userData.keep = true;
   return m;
 }
 
 // ---------------------------------------------------------------- materiais
 function materials(style) {
   const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide }, o));
+  const common = {
+    wood: std({ color: 0x4d3a26, roughness: 0.85 }),
+    stone: std({ color: 0x77736b, roughness: 0.95, flatShading: true }),
+    string: new THREE.MeshBasicMaterial({ color: 0xc8c0a8 }),
+    fletch: std({ color: 0x6a5f50, roughness: 1 }),
+  };
+  if (style === 'skeleton') {
+    const g = grime(0.5, 51);
+    return { ...common,
+      bone: std({ color: 0xd3c9ae, roughness: 0.82, metalness: 0, map: g }),
+      dark: std({ color: 0x4a3c30, metalness: 0.55, roughness: 0.8, map: g }),
+      leather: std({ color: 0x2c2019, roughness: 0.9 }),
+      cloth: std({ color: 0xffffff, roughness: 1, map: clothTex('#3a332a', '#000') }),
+      trim: std({ color: 0x5a4630, metalness: 0.7, roughness: 0.7 }),
+      blade: std({ color: 0x7a6a58, metalness: 0.6, roughness: 0.7, map: grime(0.6, 77) }),
+      eye: new THREE.MeshBasicMaterial({ color: 0xff7a2a }),
+      void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
+    };
+  }
+  if (style === 'giant') {
+    const g = grime(0.35, 63);
+    return { ...common,
+      skin: std({ color: 0x8a7563, roughness: 0.78, metalness: 0, map: g }),
+      hide: std({ color: 0xffffff, roughness: 1, map: clothTex('#4b3a2a', '#100a05') }),
+      leather: std({ color: 0x2c2019, roughness: 0.9 }),
+      dark: std({ color: 0x3a3632, metalness: 0.7, roughness: 0.6, map: g }),
+      eye: new THREE.MeshBasicMaterial({ color: 0xffb060 }),
+      void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
+    };
+  }
   if (style === 'hollow') {
     const g = grime(0.4, 91);
     return {
@@ -95,10 +126,11 @@ function materials(style) {
       blade: std({ color: 0x77726a, metalness: 0.75, roughness: 0.55, map: grime(0.35, 7) }),
       eye: new THREE.MeshBasicMaterial({ color: 0xff8a3a }),
       void: new THREE.MeshBasicMaterial({ color: 0x050403 }),
+      ...common,
     };
   }
-  const g = grime(0.55, 17);
-  return {
+  const g = grime(0.32, 17);
+  return { ...common,
     plate: std({ color: 0x7b7d80, metalness: 0.75, roughness: 0.58, map: g }),
     dark: std({ color: 0x3e3f42, metalness: 0.7, roughness: 0.65, map: g }),
     mail: std({ color: 0x6f7072, metalness: 0.7, roughness: 0.62, map: mailTex() }),
@@ -141,11 +173,7 @@ function bladeGeo(len, w, guard, jagged) {
 }
 
 // ---------------------------------------------------------------- montagem
-export function buildModel(rig, o) {
-  const hollow = o.style === 'hollow';
-  const M = materials(o.style);
-  const b = o.bulk || 1;
-
+function armored(rig, o, M, b, hollow) {
   // ---- pélvis: cinto, saia de malha, escarcelas, tabardo
   const P = rig.pelvis;
   add(P, lathe([[0.165 * b, 0.07], [0.185 * b, -0.06], [0.215 * b, -0.24], [0.24 * b, hollow ? -0.46 : -0.34]]), M.mail, [0, 0, 0], [0, 0, 0], [1, 1, 0.78]);
@@ -236,7 +264,9 @@ export function buildModel(rig, o) {
     add(F, lathe([[0.04 * b, -0.23], [0.056 * b, -0.27], [0.06 * b, -0.3]], 14), M.dark); // punho alargado da manopla
     // manopla: palma + dedos fechados no cabo + polegar
     add(H, new THREE.BoxGeometry(0.075 * b, 0.085 * b, 0.1), M.dark, [0, 0.008, -0.005]);
-    add(H, new THREE.CapsuleGeometry(0.028 * b, 0.06, 4, 8), M.dark, [0, -0.03, 0], [0, 0, Math.PI / 2], [1, 1, 1.5]);
+    for (let f = 0; f < 4; f++) { // dedos fechados em volta do cabo (falanges articuladas)
+      add(H, new THREE.TorusGeometry(0.026 * b, 0.0125 * b, 5, 8, Math.PI * 1.25), M.dark, [0.004, 0.0, -0.036 + f * 0.024], [0, 0, -Math.PI * 0.95]);
+    }
     add(H, new THREE.CapsuleGeometry(0.016 * b, 0.03, 3, 6), M.dark, [0.04, 0.0, 0.03], [0.6, 0, 0]);
   }
 
@@ -254,21 +284,47 @@ export function buildModel(rig, o) {
     add(L.knee, greave, M.plate);
     add(L.knee, cyl(0.052 * b, 0.05 * b, 0.05, 14, true), M.dark, [0, -0.43, 0]);
     add(L.foot, new THREE.CapsuleGeometry(0.048 * b, 0.15, 4, 10), M.dark, [0, -0.045, 0.06], [Math.PI / 2, 0, 0], [1.1, 1, 0.75]);
-    add(L.foot, new THREE.BoxGeometry(0.1 * b, 0.02, 0.26), M.leather, [0, -0.082, 0.06]);
+    add(L.foot, new THREE.BoxGeometry(0.085 * b, 0.022, 0.23), M.leather, [0, -0.082, 0.055]); // sola
+    add(L.foot, new THREE.BoxGeometry(0.075 * b, 0.04, 0.06), M.leather, [0, -0.07, -0.035]); // salto
   }
 
-  // ---- arma (lâmina ao longo de +Z da mão direita)
+}
+
+export function buildModel(rig, o) {
+  const M = materials(o.style);
+  const b = o.bulk || 1;
+  rig.M = M;
+  if (o.style === 'skeleton') skeleton(rig, o, M, b);
+  else if (o.style === 'giant') giant(rig, o, M, b);
+  else armored(rig, o, M, b, o.style === 'hollow');
+  // ---- arma (ao longo de +Z da mão direita)
   const w = o.weapon, H = rig.handR;
-  rig.hiltZ = w.guard + 0.02; rig.tipZ = w.guard + w.len;
-  add(H, cyl(0.02, 0.022, w.guard * 2 + 0.04, 8), M.leather, [0, 0, 0], [Math.PI / 2, 0, 0]);
-  add(H, sphere(0.034, 10, 8), M.trim, [0, 0, -w.guard - 0.03], [0, 0, 0], [1, 1, 1.3]);
-  add(H, new THREE.CapsuleGeometry(0.018, w.cross, 3, 8), M.trim, [0, 0, w.guard], [0, 0, Math.PI / 2]);
-  add(H, sphere(0.028, 8, 6), M.trim, [0, 0, w.guard], [0, 0, 0], [1, 0.8, 1.3]);
-  add(H, bladeGeo(w.len, w.width, w.guard, w.type === 'cleaver'), M.blade);
-  if (w.type !== 'cleaver') add(H, new THREE.BoxGeometry(0.008, 0.019, w.len * 0.72), M.dark, [0, 0, w.guard + w.len * 0.38]); // sulco
+  if (!w) { rig.hiltZ = 0; rig.tipZ = 0.02; rig.noWeapon = true; }
+  else if (w.type === 'club') {
+    // clava de tronco com cabeça de pedra presa por tiras
+    rig.hiltZ = 0.1; rig.tipZ = w.len;
+    add(H, cyl(0.035, 0.045, w.len * 0.8, 8), M.wood, [0, 0, w.len * 0.35], [Math.PI / 2, 0, 0]);
+    add(H, new THREE.DodecahedronGeometry(w.width, 0), M.stone, [0, 0, w.len - w.width * 0.9], [0.3, 0.5, 0], [1, 0.85, 1.4]);
+    add(H, new THREE.TorusGeometry(0.05, 0.012, 4, 10), M.leather, [0, 0, w.len - w.width * 1.9]);
+  } else {
+    rig.hiltZ = w.guard + 0.02; rig.tipZ = w.guard + w.len;
+    add(H, cyl(0.02, 0.022, w.guard * 2 + 0.04, 8), M.leather, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    add(H, sphere(0.034, 10, 8), M.trim, [0, 0, -w.guard - 0.03], [0, 0, 0], [1, 1, 1.3]);
+    add(H, new THREE.CapsuleGeometry(0.018, w.cross, 3, 8), M.trim, [0, 0, w.guard], [0, 0, Math.PI / 2]);
+    add(H, sphere(0.028, 8, 6), M.trim, [0, 0, w.guard], [0, 0, 0], [1, 0.8, 1.3]);
+    add(H, bladeGeo(w.len, w.width, w.guard, w.type === 'cleaver'), M.blade);
+    if (w.type !== 'cleaver') add(H, new THREE.BoxGeometry(0.008, 0.019, w.len * 0.72), M.dark, [0, 0, w.guard + w.len * 0.38]); // sulco
+  }
 
   // ---- escudo (face em +Z da mão esquerda)
-  if (o.shield) {
+  if (o.shield === 'round') {
+    // broquel de madeira com aro de ferro enferrujado
+    const S = new THREE.Group(); rig.handL.add(S); rig.shieldHand = S;
+    add(S, cyl(0.27, 0.27, 0.03, 18), M.wood, [0, 0, 0.05], [Math.PI / 2, 0, 0]);
+    add(S, new THREE.TorusGeometry(0.27, 0.014, 5, 22), M.dark, [0, 0, 0.065]);
+    add(S, sphere(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.dark, [0, 0, 0.065], [Math.PI / 2, 0, 0]);
+    rig.shieldBack = new THREE.Group();
+  } else if (o.shield) {
     const S = new THREE.Group(); rig.handL.add(S); rig.shieldHand = S;
     const sh = new THREE.Shape();
     sh.moveTo(-0.26, 0.31); sh.quadraticCurveTo(0, 0.34, 0.26, 0.31); sh.lineTo(0.26, 0.0);
@@ -285,5 +341,205 @@ export function buildModel(rig, o) {
     rig.chest.add(back); rig.shieldBack = back;
   }
 
+  // ---- arco (mão esquerda; empunhadura na mão, pontas curvadas para trás)
+  if (o.bow) {
+    const R = 0.62, arc = 1.7;
+    const g = new THREE.TorusGeometry(R, 0.014, 5, 18, arc);
+    g.rotateZ(-arc / 2); g.translate(-R, 0, 0); g.rotateY(-Math.PI / 2);
+    const bowG = new THREE.Group(); rig.handL.add(bowG);
+    add(bowG, g, M.wood);
+    const ey = R * Math.sin(arc / 2), ez = R * (Math.cos(arc / 2) - 1);
+    const str = add(bowG, cyl(0.003, 0.003, ey * 2, 4), M.string, [0, 0, ez]);
+    rig.bowString = str;
+    const arrow = arrowMesh(M);
+    arrow.position.set(0, 0, ez); arrow.visible = false; bowG.add(arrow);
+    rig.nocked = arrow;
+    // aljava nas costas
+    const q = add(rig.chest, cyl(0.06, 0.05, 0.5, 8), M.leather, [0.06, 0.12, -0.17], [0.25, 0, -0.35]);
+    for (let i = 0; i < 4; i++) add(q, cyl(0.004, 0.004, 0.18, 3), M.wood, [(i - 1.5) * 0.02, 0.3, 0]);
+  }
+
+  // ---- sangue: cada personagem tem materiais próprios, que escurecem/avermelham com as manchas
+  rig.bloodMats = [M.plate, M.dark, M.mail, M.cloth, M.leather, M.skin, M.hide].filter(Boolean);
+  for (const m of rig.bloodMats) m.userData.base = m.color.clone();
+  if (M.blade) M.blade.userData.base = M.blade.color.clone();
+  rig.dirt = 0; rig.bladeBlood = 0;
+
   rig.scaled.add(blobShadow(0.5 * b));
+  mergeRig(rig.root);
+}
+
+// Junta as peças presas ao mesmo osso e com o mesmo material numa malha só (menos draw calls no celular).
+function mergeRig(root) {
+  const groups = [];
+  root.traverse((o) => { if (!o.isMesh && o.children.some((c) => c.isMesh)) groups.push(o); });
+  for (const g of groups) {
+    const byMat = new Map();
+    for (const c of g.children) {
+      if (!c.isMesh || c.children.length || c.userData.keep) continue;
+      if (!byMat.has(c.material)) byMat.set(c.material, []);
+      byMat.get(c.material).push(c);
+    }
+    for (const [mat, list] of byMat) {
+      if (list.length < 2) continue;
+      const geos = list.map((m) => {
+        m.updateMatrix();
+        let ge = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        for (const k of Object.keys(ge.attributes)) if (!['position', 'normal', 'uv'].includes(k)) ge.deleteAttribute(k);
+        if (!ge.attributes.uv) ge.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(ge.attributes.position.count * 2), 2));
+        ge.clearGroups();
+        return ge.applyMatrix4(m.matrix);
+      });
+      const merged = mergeGeometries(geos, false);
+      if (!merged) continue;
+      for (const m of list) g.remove(m);
+      g.add(new THREE.Mesh(merged, mat));
+    }
+  }
+}
+
+const BLOOD = new THREE.Color(0x4a0606);
+// mancha o corpo (amount 0..1 acumulado) e a lâmina
+export function stainRig(rig, body, blade) {
+  if (body) {
+    rig.dirt = Math.min(0.55, rig.dirt + body);
+    for (const m of rig.bloodMats) m.color.copy(m.userData.base).lerp(BLOOD, rig.dirt * (m === rig.M.cloth ? 1 : 0.7));
+  }
+  if (blade && rig.M.blade) {
+    rig.bladeBlood = Math.min(0.85, rig.bladeBlood + blade);
+    rig.M.blade.color.copy(rig.M.blade.userData.base).lerp(BLOOD, rig.bladeBlood);
+    rig.M.blade.roughness = 0.32 + rig.bladeBlood * 0.3;
+  }
+}
+export function cleanRig(rig) {
+  rig.dirt = 0; rig.bladeBlood = 0;
+  for (const m of rig.bloodMats) m.color.copy(m.userData.base);
+  if (rig.M.blade) { rig.M.blade.color.copy(rig.M.blade.userData.base); }
+}
+
+export function arrowMesh(M) {
+  const a = new THREE.Group();
+  const shaft = new THREE.Mesh(cyl(0.006, 0.006, 0.72, 4), M.wood || M.leather); shaft.rotation.x = Math.PI / 2; shaft.position.z = 0.36; a.add(shaft);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.06, 4), M.dark); head.rotation.x = Math.PI / 2; head.position.z = 0.74; a.add(head);
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.09), M.fletch || M.cloth); f.position.z = 0.05; f.rotation.set(0, Math.PI / 2, (i * Math.PI * 2) / 3); a.add(f);
+  }
+  return a;
+}
+
+// ---------------------------------------------------------------- esqueleto
+// Ossos de verdade: crânio, coluna de vértebras, costelas abertas, pelve, úmero/rádio/ulna, fêmur/tíbia.
+function skeleton(rig, o, M, b) {
+  const bone = M.bone;
+  const P = rig.pelvis, C = rig.chest, N = rig.neck, SP = rig.spine;
+  // pelve (bacia) e sacro
+  add(P, lathe([[0.05, 0.06], [0.1, 0.03], [0.115, -0.03], [0.09, -0.09], [0.05, -0.11]], 12), bone, [0, -0.02, 0], [0, 0, 0], [1.15, 1, 0.7]);
+  for (const s of [-1, 1]) add(P, sphere(0.035, 8, 6), bone, [s * 0.09, -0.07, 0.01]); // cabeça do fêmur
+  // coluna: vértebras do quadril ao pescoço
+  for (let i = 0; i < 5; i++) add(SP, cyl(0.022, 0.024, 0.03, 8), bone, [0, -0.04 + i * 0.05, -0.035]);
+  for (let i = 0; i < 4; i++) add(C, cyl(0.02, 0.022, 0.028, 8), bone, [0, -0.15 + i * 0.12, -0.075]);
+  for (let i = 0; i < 3; i++) add(N, cyl(0.016, 0.018, 0.026, 8), bone, [0, -0.02 + i * 0.035, -0.01]);
+  // costelas: arcos abertos na frente, presos ao esterno
+  const ribs = [[0.02, 0.1], [0.07, 0.125], [0.12, 0.138], [0.17, 0.14], [0.22, 0.13], [0.26, 0.11]];
+  for (const [y, r] of ribs) {
+    const t = new THREE.TorusGeometry(r, 0.011, 4, 16, Math.PI * 1.62);
+    t.rotateX(Math.PI / 2); t.rotateY(-Math.PI / 2 - Math.PI * 0.19);
+    add(C, t, bone, [0, y, -0.02], [0.1, 0, 0], [1.05, 1, 0.8]);
+  }
+  add(C, new THREE.BoxGeometry(0.035, 0.22, 0.015), bone, [0, 0.15, 0.085], [-0.15, 0, 0]); // esterno
+  for (const s of [-1, 1]) {
+    const cl = add(C, cyl(0.011, 0.011, 0.19, 6), bone, [s * 0.1, 0.29, 0.03], [0, 0, Math.PI / 2 - s * 0.15]); // clavícula
+    add(C, new THREE.BoxGeometry(0.1, 0.13, 0.012), bone, [s * 0.11, 0.2, -0.1], [0.1, s * 0.3, 0]); // escápula
+    add(C, sphere(0.034, 8, 6), bone, [s * 0.2, 0.25, 0]);
+    void cl;
+  }
+  // crânio
+  add(N, sphere(0.1, 16, 12), bone, [0, 0.17, 0.0], [0, 0, 0], [0.88, 1, 1.05]);
+  add(N, new THREE.BoxGeometry(0.11, 0.05, 0.09), bone, [0, 0.075, 0.05], [0.2, 0, 0]); // mandíbula
+  add(N, new THREE.BoxGeometry(0.075, 0.012, 0.01), M.void, [0, 0.1, 0.1]); // dentes / boca
+  for (const s of [-1, 1]) {
+    add(N, sphere(0.026, 8, 6), M.void, [s * 0.035, 0.17, 0.082]); // órbitas
+    add(N, sphere(0.007, 6, 4), M.eye, [s * 0.035, 0.17, 0.095]);
+  }
+  add(N, new THREE.ConeGeometry(0.012, 0.025, 3), M.void, [0, 0.13, 0.1], [Math.PI, 0, 0]); // nariz
+  // elmo amassado de ferro
+  add(N, sphere(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), M.dark, [0, 0.19, -0.005]);
+  // braços: úmero; rádio e ulna; mão de ossinhos
+  const long = (parent, len, r, x = 0) => {
+    add(parent, cyl(r, r * 0.85, len - 0.03, 7), bone, [x, -len / 2, 0]);
+    add(parent, sphere(r * 1.5, 7, 5), bone, [x, -len + 0.01, 0]);
+  };
+  for (const [U, F, H] of [[rig.uR, rig.fR, rig.handR], [rig.uL, rig.fL, rig.handL]]) {
+    add(U, sphere(0.03, 8, 6), bone);
+    long(U, rig.ua, 0.018);
+    long(F, rig.fa, 0.011, 0.012); long(F, rig.fa, 0.009, -0.012);
+    add(H, new THREE.BoxGeometry(0.05, 0.02, 0.06), bone, [0, 0, -0.01]);
+    for (let f = 0; f < 4; f++) add(H, new THREE.TorusGeometry(0.02, 0.006, 4, 6, Math.PI * 1.2), bone, [0.004, 0, -0.03 + f * 0.018], [0, 0, -Math.PI * 0.95]);
+  }
+  for (const L of [rig.legR, rig.legL]) {
+    long(L.hip, 0.45, 0.022);
+    add(L.knee, sphere(0.03, 8, 6), bone, [0, 0, 0.02]); // patela
+    long(L.knee, 0.45, 0.018, 0.008); long(L.knee, 0.43, 0.008, -0.025);
+    add(L.foot, new THREE.BoxGeometry(0.06, 0.02, 0.18), bone, [0, -0.06, 0.05]);
+  }
+  // tanga rasgada (pano com colisão) e cinto
+  add(P, new THREE.TorusGeometry(0.12, 0.014, 4, 18), M.leather, [0, 0.03, 0], [Math.PI / 2, 0, 0], [1, 0.75, 1]);
+  const front = new THREE.Group(); front.position.set(0, 0.02, 0.1); P.add(front);
+  add(front, raggedPanel(0.16, 0.14, 0.4, 5, 3), M.cloth);
+  const back = new THREE.Group(); back.position.set(0, 0.02, -0.1); P.add(back);
+  add(back, raggedPanel(0.2, 0.18, 0.45, 6, 9), M.cloth);
+  rig.cloth.push({ mesh: front, sign: -1, len: 0.4 }, { mesh: back, sign: 1, len: 0.45 });
+}
+
+// ---------------------------------------------------------------- gigante
+// Brutamontes enorme: pele grossa, barriga, ombros largos, máscara de ferro, tanga de couro.
+function giant(rig, o, M, b) {
+  const sk = M.skin;
+  const limb = (pts, k = b) => lathe([[0, pts[0][1]], ...pts.map(([r, y]) => [r * k, y]), [0, pts[pts.length - 1][1]]], 14);
+  const P = rig.pelvis, C = rig.chest, N = rig.neck;
+  add(P, lathe([[0.17 * b, 0.08], [0.2 * b, -0.02], [0.2 * b, -0.12], [0.14 * b, -0.18]], 16), sk, [0, 0, 0], [0, 0, 0], [1, 1, 0.85]);
+  add(P, new THREE.TorusGeometry(0.2 * b, 0.03, 5, 22), M.leather, [0, 0.03, 0], [Math.PI / 2, 0, 0], [1, 0.85, 1]);
+  const front = new THREE.Group(); front.position.set(0, 0.02, 0.17 * b); P.add(front);
+  add(front, raggedPanel(0.26 * b, 0.22 * b, 0.42, 5, 13), M.hide);
+  const back = new THREE.Group(); back.position.set(0, 0.02, -0.16 * b); P.add(back);
+  add(back, raggedPanel(0.3 * b, 0.26 * b, 0.44, 6, 17), M.hide);
+  rig.cloth.push({ mesh: front, sign: -1, len: 0.42 }, { mesh: back, sign: 1, len: 0.44 });
+  const butt = new THREE.Object3D(); butt.position.set(0, -0.12, -0.18 * b); P.add(butt); rig.clothPts.push([butt, 0.03]);
+  // barriga e tronco musculoso
+  add(rig.spine, sphere(0.2 * b, 16, 12), sk, [0, 0.03, 0.04], [0, 0, 0], [1, 0.9, 0.95]);
+  add(C, lathe([[0.17, -0.18], [0.2, -0.08], [0.23, 0.05], [0.25, 0.17], [0.24, 0.27], [0.17, 0.34], [0.09, 0.37]].map(([r, y]) => [r * b, y]), 18), sk, [0, 0, 0], [0, 0, 0], [1, 1, 0.8]);
+  for (const s of [-1, 1]) {
+    add(C, sphere(0.1 * b, 12, 8), sk, [s * 0.1 * b, 0.17, 0.1 * b], [0, 0, 0], [1.1, 0.75, 0.55]); // peitoral
+    add(C, sphere(0.12 * b, 12, 8), sk, [s * 0.215 * b, 0.27, 0], [0, 0, 0], [1, 0.95, 1]); // deltoide
+    add(C, sphere(0.09 * b, 10, 8), sk, [s * 0.1 * b, 0.33, -0.04], [0, 0, 0], [1.2, 0.7, 1]); // trapézio
+  }
+  // manto de couro num ombro
+  add(C, sphere(0.15 * b, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), M.hide, [0.22 * b, 0.29, 0], [0, 0, -0.4], [1, 0.8, 1.1]);
+  add(C, new THREE.TorusGeometry(0.24 * b, 0.02, 4, 24), M.leather, [0, 0.12, 0], [0, 0, -0.8], [0.95, 1, 0.78]);
+  // cabeça: pescoço grosso, crânio, máscara de ferro com fendas
+  add(N, cyl(0.1 * b, 0.13 * b, 0.12, 12), sk, [0, 0.02, 0]);
+  add(N, sphere(0.12, 14, 10), sk, [0, 0.15, 0.01], [0, 0, 0], [1, 1.05, 1.05]);
+  add(N, cyl(0.125, 0.12, 0.16, 12, true, -1.2, 2.4), M.dark, [0, 0.15, 0.01]);
+  for (const s of [-1, 1]) add(N, new THREE.BoxGeometry(0.035, 0.01, 0.02), M.eye, [s * 0.04, 0.17, 0.12]);
+  add(N, new THREE.BoxGeometry(0.06, 0.02, 0.03), M.void, [0, 0.09, 0.12]);
+  // braços e mãos grossos
+  const armU = limb([[0.07, 0.03], [0.078, -0.05], [0.074, -0.15], [0.06, -0.27], [0.055, -0.31]]);
+  const armF = limb([[0.062, 0.02], [0.07, -0.06], [0.063, -0.14], [0.05, -0.27], [0.047, -0.29]]);
+  for (const [U, F, H] of [[rig.uR, rig.fR, rig.handR], [rig.uL, rig.fL, rig.handL]]) {
+    add(U, armU, sk);
+    add(F, sphere(0.06 * b, 10, 8), sk);
+    add(F, armF, sk);
+    add(F, cyl(0.06 * b, 0.064 * b, 0.07, 10, true), M.leather, [0, -0.25, 0]);
+    add(H, new THREE.BoxGeometry(0.085 * b, 0.09 * b, 0.11), sk, [0, 0.008, -0.005]);
+    for (let f = 0; f < 4; f++) add(H, new THREE.TorusGeometry(0.03 * b, 0.016 * b, 5, 8, Math.PI * 1.25), sk, [0.004, 0, -0.04 + f * 0.027], [0, 0, -Math.PI * 0.95]);
+  }
+  const thigh = limb([[0.1, 0.03], [0.11, -0.05], [0.105, -0.16], [0.09, -0.3], [0.075, -0.44]]);
+  const shin = limb([[0.075, 0.02], [0.085, -0.08], [0.08, -0.16], [0.062, -0.3], [0.058, -0.44]]);
+  for (const L of [rig.legR, rig.legL]) {
+    add(L.hip, thigh, sk);
+    add(L.knee, sphere(0.072 * b, 10, 8), sk);
+    add(L.knee, shin, sk);
+    add(L.knee, cyl(0.07 * b, 0.065 * b, 0.12, 10, true), M.hide, [0, -0.38, 0]);
+    add(L.foot, new THREE.BoxGeometry(0.14 * b, 0.07, 0.3), sk, [0, -0.06, 0.06]);
+  }
 }

@@ -61,6 +61,43 @@ export class Rig {
     for (const L of [this.legR, this.legL]) this.clothPts.push([L.hip, 0.11], [L.knee, 0.085], [L.foot, 0.075]);
     this.twoHand = false;
     buildModel(this, o);
+    this._capSpec();
+  }
+
+  // Hitboxes por segmento do corpo (cápsulas presas aos ossos): cabeça, ombros, peito, quadril,
+  // braço, antebraço, mão, coxa, canela e pé. Um esqueleto tem só ossos finos (há vãos entre eles).
+  _capSpec() {
+    const b = this.o.bulk || 1, sk = this.o.style === 'skeleton';
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const C = this.chest, N = this.neck, Pv = this.pelvis;
+    const spec = [
+      { a: N, pa: V(0, 0.07, 0.01), b: N, pb: V(0, 0.22, 0.01), r: sk ? 0.1 : 0.12, part: 'head' },
+      { a: C, pa: V(-0.12 * b, 0.21, 0), b: C, pb: V(0.12 * b, 0.21, 0), r: sk ? 0.07 : 0.135 * b, part: 'torso' },
+      { a: C, pa: V(0, sk ? -0.02 : -0.13, 0), b: C, pb: V(0, 0.15, 0), r: sk ? 0.135 : 0.165 * b, part: 'torso' },
+      { a: Pv, pa: V(-0.085 * b, -0.07, 0), b: Pv, pb: V(0.085 * b, -0.07, 0), r: sk ? 0.085 : 0.145 * b, part: 'hips' },
+    ];
+    if (sk) spec.push({ a: Pv, pa: V(0, 0.02, -0.03), b: C, pb: V(0, -0.1, -0.04), r: 0.035, part: 'spine' });
+    const arm = sk ? 0.034 : 0.062 * b, fore = sk ? 0.03 : 0.052 * b, hand = sk ? 0.03 : 0.045 * b;
+    for (const [U, F, H, side] of [[this.uR, this.fR, this.handR, 'R'], [this.uL, this.fL, this.handL, 'L']]) {
+      spec.push({ a: U, pa: V(0, 0, 0), b: F, pb: V(0, 0, 0), r: arm, part: 'arm' + side });
+      spec.push({ a: F, pa: V(0, 0, 0), b: H, pb: V(0, 0, 0), r: fore, part: 'arm' + side });
+      spec.push({ a: H, pa: V(0, 0, -0.02), b: H, pb: V(0, 0, 0.03), r: hand, part: 'hand' + side });
+    }
+    const th = sk ? 0.04 : 0.085 * b, sh = sk ? 0.035 : 0.064 * b;
+    for (const L of [this.legR, this.legL]) {
+      spec.push({ a: L.hip, pa: V(0, 0, 0), b: L.knee, pb: V(0, 0, 0), r: th, part: 'leg' });
+      spec.push({ a: L.knee, pa: V(0, 0, 0), b: L.foot, pb: V(0, 0, 0), r: sh, part: 'leg' });
+      spec.push({ a: L.foot, pa: V(0, -0.05, -0.03), b: L.foot, pb: V(0, -0.055, 0.15), r: sk ? 0.035 : 0.05, part: 'leg' });
+    }
+    this.caps = spec.map((c) => ({ ...c, A: new THREE.Vector3(), B: new THREE.Vector3(), R: 0 }));
+  }
+  updateCaps() {
+    const s = this.o.scale;
+    for (const c of this.caps) {
+      c.A.copy(c.pa).applyMatrix4(c.a.matrixWorld);
+      c.B.copy(c.pb).applyMatrix4(c.b.matrixWorld);
+      c.R = c.r * s;
+    }
   }
 
   _arm(S, az, el, reach, pole, upper, fore, hand, fy, fp, fr) {

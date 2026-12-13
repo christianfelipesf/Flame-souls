@@ -8,7 +8,7 @@ const CFG = {
     weapon: { type: 'sword', len: 0.92, width: 0.055, guard: 0.1, cross: 0.2 },
   },
   base: PGUARD, blockPose: PBLOCK, moves: PLAYER_MOVES,
-  radius: 0.37, hurt: { r: 0.29, y0: 0.25, y1: 1.68 },
+  radius: 0.37, mass: 1, hurt: { r: 0.29, y0: 0.25, y1: 1.68 },
   hp: 420, stamina: 100, poise: 26, regen: 46, stability: 0.55, stride: 1,
 };
 
@@ -21,7 +21,7 @@ export class Player extends Character {
     this.twoHand = false;
   }
 
-  reset(x, z, f) { super.reset(x, z, f); this.lockOn = false; this.setTwoHand(false); }
+  reset(x, z, f) { super.reset(x, z, f); this.lockOn = false; this.lockTarget = null; this.setTwoHand(false); }
 
   // empunhar com as duas mãos: mais dano e poise, sem escudo
   setTwoHand(on) {
@@ -38,7 +38,31 @@ export class Player extends Character {
     if (this.twoHand && !this.sprinting) { dst.rAz = -14; dst.rEl = -30; dst.rRe = 0.6; dst.bY = 2; dst.bP = 44; dst.chY = 4; }
   }
 
-  get target() { const e = this.game.enemy; return e && !e.dead ? e : null; }
+  get target() { const e = this.lockTarget; return e && !e.dead ? e : null; }
+  get lookTarget() {
+    if (this.target) return this.target;
+    let best = null, bd = 6;
+    for (const e of this.game.enemies || []) if (!e.dead && e.active && this.distTo(e) < bd) { bd = this.distTo(e); best = e; }
+    return best;
+  }
+  // escolhe o alvo do lock: perto, à frente da câmera e com linha de visão
+  pickTarget(exclude) {
+    const g = this.game, cy = g.cam.yaw + Math.PI;
+    let best = null, bs = Infinity;
+    for (const e of g.enemies) {
+      if (e.dead || e === exclude || !e.rig.root.visible) continue;
+      const d = this.distTo(e);
+      if (d > 16) continue;
+      const off = Math.abs(angleDiff(cy, this.angleTo(e)));
+      if (off > 1.5 && d > 4) continue;
+      this._eye ??= this.pos.clone(); this._eye2 ??= this.pos.clone();
+      this._eye.set(this.pos.x, 1.5, this.pos.z); this._eye2.set(e.pos.x, 1.2 * e.rig.o.scale, e.pos.z);
+      if (!g.world.sees(this._eye, this._eye2)) continue;
+      const sc = d + off * 6;
+      if (sc < bs) { bs = sc; best = e; }
+    }
+    return best;
+  }
 
   trackAngle() {
     const t = this.target;
@@ -48,10 +72,12 @@ export class Player extends Character {
   }
 
   canRiposte() {
-    const e = this.target;
-    if (!e || e.moveName !== 'parried' || e.f < 4 || e.f > 98) return false;
-    if (this.distTo(e) > 2.6) return false;
-    return Math.abs(angleDiff(this.facing, this.angleTo(e))) < 60 * DEG;
+    for (const e of this.game.enemies) {
+      if (e.dead || e.moveName !== 'parried' || e.f < 4 || e.f > 98 || e.cfg.noCrit) continue;
+      if (this.distTo(e) > 2.6) continue;
+      if (Math.abs(angleDiff(this.facing, this.angleTo(e))) < 60 * DEG) return e;
+    }
+    return null;
   }
 
   // durante o hitstop os comandos entram no buffer (não se perdem)
@@ -61,10 +87,12 @@ export class Player extends Character {
   }
 
   canBackstab() {
-    const e = this.target;
-    if (!e || e.invuln || this.distTo(e) > 1.8) return false;
-    const behind = Math.abs(angleDiff(e.facing, e.angleTo(this))) > 125 * DEG;
-    return behind && Math.abs(angleDiff(this.facing, this.angleTo(e))) < 45 * DEG;
+    for (const e of this.game.enemies) {
+      if (e.dead || e.invuln || e.cfg.noCrit || this.distTo(e) > 1.8) continue;
+      const behind = Math.abs(angleDiff(e.facing, e.angleTo(this))) > 125 * DEG;
+      if (behind && Math.abs(angleDiff(this.facing, this.angleTo(e))) < 45 * DEG) return e;
+    }
+    return null;
   }
 
   tryAction(e) {
@@ -73,22 +101,23 @@ export class Player extends Character {
     let prev = this.state === 'action' ? this.moveName : null;
     if (prev === 'rebound') prev = this.reboundFrom; // combo continua a partir do rebote
     if (e === 'light') {
-      if (this.canRiposte()) {
-        const en = this.target;
+      let en;
+      if ((en = this.canRiposte())) {
+        this.victim = en;
         this.facing = this.angleTo(en);
         this.startAction('riposte');
         en.pos.set(this.pos.x + Math.sin(this.facing) * 1.35, 0, this.pos.z + Math.cos(this.facing) * 1.35);
         en.facing = this.facing + Math.PI;
-        en.startAction('riposted');
+        en.lastDir = null; en.startAction('riposted');
         return true;
       }
-      if (this.canBackstab()) {
-        const en = this.target;
+      if ((en = this.canBackstab())) {
+        this.victim = en;
         this.facing = this.angleTo(en);
         this.startAction('backstab');
         en.pos.set(this.pos.x + Math.sin(this.facing) * 1.0, 0, this.pos.z + Math.cos(this.facing) * 1.0);
         en.facing = this.facing;
-        en.startAction('backstabbed');
+        en.lastDir = null; en.startAction('backstabbed');
         return true;
       }
       if (prev === 'roll') this.startAction('rollAttack');
@@ -112,8 +141,16 @@ export class Player extends Character {
   control() {
     const g = this.game, inp = g.input;
     this.wish = g.cam.toWorld(inp.moveX, inp.moveY);
-    if (inp.has('lock')) this.lockOn = !this.lockOn && !!this.target && this.distTo(this.target) < 18;
-    if (this.lockOn && !this.target) this.lockOn = false;
+    if (inp.has('lock')) {
+      if (this.lockOn) this.lockOn = false;
+      else { this.lockTarget = this.pickTarget(); this.lockOn = !!this.lockTarget; }
+    }
+    if (this.lockOn && (!this.target || this.distTo(this.target) > 22)) {
+      // alvo morreu ou sumiu: passa para o próximo por perto
+      const old = this.lockTarget;
+      this.lockTarget = old && old.dead ? this.pickTarget(old) : null;
+      this.lockOn = !!this.lockTarget;
+    }
     if (this.dead) { this.vel.multiplyScalar(0.8); return; }
     if (inp.has('twohand') && this.state === 'free') this.setTwoHand(!this.twoHand);
 
