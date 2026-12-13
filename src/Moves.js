@@ -19,7 +19,7 @@ function slow(m, k) {
   const w = (a) => a && [r(a[0]), r(a[1])];
   m.frames = r(m.frames);
   m.keys = m.keys.map(([f, p, e]) => [r(f), p, e]);
-  for (const key of ['active', 'ha', 'track', 'iframes', 'parry']) if (m[key]) m[key] = w(m[key]);
+  for (const key of ['active', 'active2', 'ha', 'track', 'iframes', 'parry', 'charge']) if (m[key]) m[key] = w(m[key]);
   if (m.motion) m.motion = m.motion.map(([f, v]) => [r(f), v / k]);
   if (m.sfx) m.sfx = [m.sfx[0], r(m.sfx[1])];
   if (m.events) m.events = m.events.map((e) => ({ ...e, f: r(e.f) }));
@@ -296,6 +296,20 @@ export const GIANT_MOVES = {
   backhand: gm('backhand', { dmg: 160, poise: 80, stDmg: 100, parryable: false, ha: [0, 74], radius: 0.16 }, 1.15),
   slam: gm('slam', { dmg: 240, poise: 120, stDmg: 140, ha: [0, 112], radius: 0.18 }, 1.1),
   leap: gm('leap', { dmg: 220, poise: 120, stDmg: 140, ha: [0, 112], radius: 0.18 }, 1.15),
+  // golpe carregado: agacha com a marreta no alto (brasas sobem dela), salta e afunda o chão em chamas
+  charge: (() => {
+    const m = gm('slam', { dmg: 260, poise: 130, stDmg: 160, ha: [0, 200], radius: 0.2, stamina: 60 }, 1.7);
+    m.events = [{ f: m.events[0].f, type: 'slamImpact', shock: { r: 4.2, dmg: 110, poise: 90 }, fire: 2.6 }];
+    m.charge = [30, m.active[0] - 4];
+    return m;
+  })(),
+  // chute rápido para quem gruda nas pernas dele
+  kick: {
+    type: 'attack', frames: 70, stamina: 15, sfx: ['swing', 18], ha: [0, 40],
+    keys: [[0, EGUARD], [16, P(EGUARD, { chY: -20, sp: 4, hRx: -60, kR: 70, pY: -0.04 }), 'out'], [22, P(EGUARD, { chY: 10, sp: 18, hRx: -88, kR: 4, pY: -0.08 }), 'in'], [34, P(EGUARD, { hRx: -80, kR: 10 })], [70, EGUARD]],
+    track: [0, 16], trackRate: 5, motion: [[0, 0], [18, 0], [21, 2], [28, 0]],
+    events: [{ f: 22, type: 'kick' }],
+  },
   stomp: {
     type: 'attack', frames: 96, stamina: 30, sfx: ['heavySwing', 50], ha: [0, 96],
     keys: [[0, EGUARD], [30, ST_UP, 'out'], [46, ST_UP], [54, ST_DOWN, 'in3'], [76, ST_DOWN], [96, EGUARD]],
@@ -303,3 +317,80 @@ export const GIANT_MOVES = {
     events: [{ f: 54, type: 'stomp' }],
   },
 };
+
+// troca a pose de guarda das chaves de um golpe (mesmo golpe, outra base)
+const rebase = (m, from, to) => { m.keys = m.keys.map(([f, p, e]) => [f, p === from ? to : p, e]); return m; };
+
+// ------------------------------------------------------------------ DUELISTA DO BALDE (duas espadas)
+// Rápido, pouco telegráfico, fintas e esquivas. Todo golpe pode ser aparado — e ele quase não aguenta.
+// Braço esquerdo espelha o direito: lAz = -rAz, sY = -bY.
+export const DGUARD = P(PGUARD, {
+  pY: -0.12, pYaw: 0, sp: 16, chY: 0, chP: 6, nk: -18, hRx: 20, kR: 26, hLx: -20, kL: 24, hRz: -8, hLz: 8,
+  rAz: -26, rEl: -22, rRe: 0.7, bY: -6, bP: 14, bR: 0,
+  lAz: 26, lEl: -26, lRe: 0.68, sY: 10, sP: 22, sR: 0,
+});
+const DR_WIND = P(DGUARD, { chY: -34, pYaw: -14, rAz: -100, rEl: 14, rRe: 0.86, bY: -145, bP: 12, lAz: 40, lEl: -30 });
+const DR_HIT = P(DR_WIND, { chY: 26, pYaw: 10, rAz: 36, rEl: -6, rRe: 0.96, bY: 78, bP: -6, sp: 22, pY: -0.16 });
+const DL_WIND = P(DGUARD, { chY: 34, pYaw: 14, lAz: 100, lEl: 14, lRe: 0.86, sY: 145, sP: 12, rAz: -40, rEl: -30 });
+const DL_HIT = P(DL_WIND, { chY: -26, pYaw: -10, lAz: -36, lEl: -6, lRe: 0.96, sY: -78, sP: -6, sp: 22, pY: -0.16 });
+const DX_WIND = P(DGUARD, { rAz: -30, rEl: 4, rRe: 0.3, bY: -6, bP: 2, bR: 90, lAz: 30, lEl: 4, lRe: 0.3, sY: 6, sP: 2, chP: -6, sp: 4, pY: -0.18, hLx: -30, kL: 40 });
+const DX_HIT = P(DX_WIND, { rAz: -10, rRe: 1, bY: 4, lAz: 10, lRe: 1, sY: -4, sp: 24, pY: -0.24, chP: 10 });
+const DS_LEAN = P(DGUARD, { pY: -0.22, sp: 24, hRx: 30, kR: 50, hLx: -30, kL: 50 });
+const DT_UP = P(DGUARD, { rAz: -60, rEl: 50, rRe: 0.8, bY: -90, bP: 70, lAz: 60, lEl: 50, lRe: 0.8, sY: 90, sP: 70, chP: -12, nk: 8, pY: -0.04 });
+const fast = { hitstop: 4, radius: 0.06, parryable: true };
+export const DUEL_MOVES = {
+  slashR: {
+    type: 'attack', frames: 36, stamina: 12, sfx: ['swing', 7], blend: 2, ...fast,
+    keys: [[0, DGUARD], [6, DR_WIND, 'out'], [12, DR_HIT, 'in'], [16, P(DR_HIT, { rAz: 60, bY: 115 }), 'out'], [36, DGUARD]],
+    active: [8, 14], track: [0, 7], trackRate: 7,
+    motion: [[0, 0], [5, 1], [9, 3.6], [14, 0.6], [18, 0]],
+    dmg: 50, poise: 18, stDmg: 26,
+  },
+  slashL: {
+    type: 'attack', frames: 36, stamina: 12, sfx: ['swing', 7], blend: 2, ...fast,
+    keys: [[0, DGUARD], [6, DL_WIND, 'out'], [12, DL_HIT, 'in'], [16, P(DL_HIT, { lAz: -60, sY: -115 }), 'out'], [36, DGUARD]],
+    active2: [8, 14], track: [0, 7], trackRate: 7,
+    motion: [[0, 0], [5, 1], [9, 3.6], [14, 0.6], [18, 0]],
+    dmg: 50, poise: 18, stDmg: 26,
+  },
+  cross: { // estocada dupla
+    type: 'attack', frames: 50, stamina: 18, sfx: ['swing', 15], blend: 2, ...fast,
+    keys: [[0, DGUARD], [10, DX_WIND, 'out'], [14, DX_WIND], [18, DX_HIT, 'in'], [24, DX_HIT], [50, DGUARD]],
+    active: [16, 23], active2: [16, 23], track: [0, 13], trackRate: 6,
+    motion: [[0, 0], [14, 0], [16, 6], [22, 2], [26, 0]],
+    dmg: 72, poise: 26, stDmg: 34,
+  },
+  lunge: { // investida rápida de longe
+    type: 'attack', frames: 54, stamina: 20, sfx: ['swing', 13], blend: 2, ...fast,
+    keys: [[0, DGUARD], [10, DX_WIND, 'out'], [16, P(DX_HIT, { lAz: 40, lRe: 0.5, sY: 30 }), 'in'], [28, P(DX_HIT, { lAz: 40, lRe: 0.5, sY: 30 })], [54, DGUARD]],
+    active: [13, 24], track: [0, 12], trackRate: 6,
+    motion: [[0, 0], [10, 0], [12, 11], [22, 8], [28, 0]],
+    dmg: 64, poise: 22, stDmg: 30,
+  },
+  feint: { // ameaça o corte e salta para trás (pune o parry adiantado)
+    type: 'feint', frames: 34, stamina: 8, blend: 2,
+    keys: [[0, DGUARD], [7, DR_WIND, 'out'], [13, P(DR_WIND, { rAz: -80, bY: -120 })], [20, DS_LEAN, 'out'], [34, DGUARD]],
+    track: [0, 30], trackRate: 6,
+    motion: [[0, 0], [12, 0], [14, -6], [24, -2], [28, 0]],
+  },
+  side: { // passo lateral com invencibilidade curta
+    type: 'roll', frames: 28, stamina: 12, sfx: ['roll', 1], blend: 2, useDir: true,
+    keys: [[0, DGUARD], [5, DS_LEAN, 'out'], [16, DS_LEAN], [28, DGUARD]],
+    iframes: [2, 13], track: [0, 28], trackRate: 8,
+    motion: [[0, 7.5], [10, 6.5], [16, 1.5], [20, 0]],
+  },
+  hop: {
+    type: 'roll', frames: 30, stamina: 10, sfx: ['roll', 1], blend: 2,
+    keys: [[0, DGUARD], [5, DS_LEAN, 'out'], [15, DS_LEAN], [30, DGUARD]],
+    iframes: [2, 11], track: [0, 30], trackRate: 8,
+    motion: [[0, -7.5], [8, -6], [14, -1], [18, 0]],
+  },
+  taunt: { // ao ver o jogador: cruza e raspa as lâminas
+    type: 'special', frames: 70,
+    keys: [[0, DGUARD], [16, DT_UP, 'out'], [30, P(DT_UP, { rAz: -20, bY: -40, lAz: 20, sY: 40 }), 'in'], [52, P(DT_UP, { rAz: -20, bY: -40, lAz: 20, sY: 40 })], [70, DGUARD]],
+    events: [{ f: 28, type: 'clang' }],
+  },
+};
+// rápido, mas com preparação suficiente para quem aprende o ritmo conseguir aparar
+slow(DUEL_MOVES.slashR, 1.5); slow(DUEL_MOVES.slashL, 1.5); slow(DUEL_MOVES.cross, 1.25);
+slow(DUEL_MOVES.lunge, 1.2); slow(DUEL_MOVES.feint, 1.4);

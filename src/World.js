@@ -39,6 +39,10 @@ export class World {
     this.scene = scene;
     this.boxes = []; // {x0,x1,y0,y1,z0,z1,on}
     this.cyls = [];  // {x,z,r,y0,y1,on}
+    this.fires = []; // fogo: fossos, respiros, jatos e chão em chamas (ver addFire / stepFires)
+    this.slots = []; // chamas (instâncias)
+    this.lightSpots = []; // pontos que podem receber uma das luzes do pool
+    this.frame = 0;
     this.build(renderer);
   }
 
@@ -219,11 +223,13 @@ export class World {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: t, roughness: 0.93, color: 0xe2dacd }));
       m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); S.add(m);
     };
-    fl(-17, 46, -31, 26);
+    fl(-15.6, 46, -31, 26);
+    fl(-41.8, -15.6, -31.8, 26);   // ala oeste (galeria em chamas + arena do duelista)
+    fl(-7.2, 7.2, 26, 58.2);       // estrada de subida (spawn)
 
     // ---- PÁTIO (área dos esqueletos): x[-15,15] z[-8,24]
-    wallX(24.6, -15.6, 16.2, 3.6, [], 1.8);                 // muro sul, arruinado (vista da montanha)
-    wallZ(-15.6, -8.6, 24.6, 3.4, [], 2.0);                  // muro oeste, arruinado
+    wallX(24.6, -15.6, 16.2, 3.6, [[-2.2, 2.2]], 1.8);       // muro sul, arruinado, com o portão da estrada
+    wallZ(-15.6, -8.6, 24.6, 3.4, [[15, 18.4]], 2.0);        // muro oeste, arruinado, com a passagem da galeria
     wallX(-8.6, -15.6, 16.2, 5.2, [[-1.6, 1.6]]);            // muro norte com o portão do chefe
     wallZ(15.6, -8.6, 24.6, 5.2, [[1, 3.6], [13, 15.6]]);    // muro leste com as 2 passagens da arena grande
     // torres de canto (cilindros sólidos)
@@ -245,6 +251,24 @@ export class World {
     portal(0, -8.6, true, 1.6 + 0.35);
     portal(15.6, 2.3, false, 1.3 + 0.35);
     portal(15.6, 14.3, false, 1.3 + 0.35);
+    portal(0, 24.6, true, 2.2 + 0.35);
+    portal(-15.6, 16.7, false, 1.7 + 0.35);
+
+    // ---- ESTRADA DE SUBIDA (sul, onde você começa): x[-6,6] z[25,57]
+    wallZ(-6.6, 25.2, 57.6, 1.15, [], 0.4);  // parapeitos baixos: o abismo dos dois lados
+    wallZ(6.6, 25.2, 57.6, 1.15, [], 0.4);
+    wallX(57.6, -6.6, 6.6, 3.0, [], 1.2);
+    tower(-6.6, 57.6, 1.0, 3.5); tower(6.6, 57.6, 1.0, 3.5);
+
+    // ---- ALA OESTE: galeria em chamas x[-40.6,-16.8] z[-13.4,24] → arena do duelista z[-30.6,-14.6]
+    wallX(24.6, -41.2, -16.2, 4.4, [], 1.2);
+    wallZ(-41.2, -14, 24.6, 1.15);                           // parapeito: vista do abismo
+    wallX(-14, -41.2, -16.2, 5.5, [[-30.2, -26.6]]);         // divisa com a arena do duelista
+    portal(-28.4, -14, true, 1.8 + 0.35);
+    wallZ(-41.2, -31.2, -14, 6.5);
+    wallX(-31.2, -41.2, -16.2, 6.5);
+    wallZ(-15.6, -31.2, -8.6, 6.5);                          // fecha o lado leste (a arena do chefe fica além)
+    tower(-41.2, 24.6, 1.4, 6); tower(-41.2, -31.2, 1.6, 8); tower(-15.6, -31.2, 1.6, 8);
 
     // ruínas do pátio: muretas, colunas quebradas, poço, caixotes, barris (tudo sólido)
     const ruinM = new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.95, color: 0x9c9488 });
@@ -259,6 +283,8 @@ export class World {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.6, 0.3, 12), colM); base.position.set(x, 0.15, z); S.add(base);
       this.cyl(x, z, 0.6, h);
     };
+    column(-28, 20, 4.5); column(-36, 1, 3.0); column(-21, 1.5, 2.0); column(-31, -9, 4.2); column(-35, 12, 1.2);
+    for (const [x, z] of [[-36, -18], [-21, -18], [-36, -27], [-21, -27]]) column(x, z, 6.5); // arena do duelista
     column(-10, 1, 3.2); column(10, 14, 2.1); column(-10, 17, 4.2); column(10, -0.5, 1.4); column(-4, 20, 1.0);
     // poço
     { const m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, 0.9, 18, 1, true), ruinM); m.position.set(0, 0.45, 6); S.add(m);
@@ -305,6 +331,7 @@ export class World {
     };
     this.fog = fogGate(-1.6, 1.6, -8.75, -8.45, 3.6);
     this.giantFogs = [fogGate(15.45, 15.75, 1, 3.6, 3.6), fogGate(15.45, 15.75, 13, 15.6, 3.6)];
+    this.duelFog = fogGate(-30.2, -26.6, -14.15, -13.85, 3.6);
     // tochas
     const iron = new THREE.MeshStandardMaterial({ color: 0x2a2622, metalness: 0.7, roughness: 0.6 });
     const flameM = new THREE.MeshBasicMaterial({ color: 0xffa24a });
@@ -315,10 +342,13 @@ export class World {
       const f = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 8), flameM); f.position.set(0, 2.85, 0.78); g.add(f);
       this.flames.push(f);
     }
+    this.lightSpots.push({ x: -9, y: 2.9, z: -20, k: 1 }, { x: 9, y: 2.9, z: -20, k: 1 });
+    // poucas luzes, sempre as mesmas (sem recompilar shaders): cada quadro vão para o fogo mais perto da câmera
     this.lights = [];
-    for (const [x, z] of [[-9, -20], [9, -20]]) {
-      const l = new THREE.PointLight(0xff9a50, 30, 18, 1.6); l.position.set(x, 2.9, z); S.add(l); this.lights.push(l);
+    for (let i = 0; i < 3; i++) {
+      const l = new THREE.PointLight(0xff9a50, 30, 18, 1.6); l.position.set(i * 6 - 6, 2.9, -20); S.add(l); this.lights.push(l);
     }
+    this.buildFire(S, iron, ruinM);
 
     // ---- ARENA DO GIGANTE: x[16.2,44] z[-8,24], entra/sai pelas duas passagens do muro leste do pátio
     wallX(-8.6, 16.2, 45, 5.2);
@@ -332,12 +362,12 @@ export class World {
     // ---- montanha, picos e céu (só visual, abaixo/fora do alcance)
     const rockM = new THREE.MeshStandardMaterial({ color: 0x5d5a55, roughness: 1, flatShading: true });
     const snowM = new THREE.MeshStandardMaterial({ color: 0xe4e8ee, roughness: 0.9, flatShading: true });
-    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(42, 90, 140, 14, 3), rockM);
-    cliff.position.set(14, -70.2, -3); S.add(cliff);
+    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(67, 115, 140, 16, 3), rockM);
+    cliff.position.set(2, -70.2, 13); S.add(cliff);
     let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + rnd() * 0.3, d = 170 + rnd() * 140, h = 70 + rnd() * 110, r = 50 + rnd() * 50;
-      const x = 14 + Math.sin(a) * d, z = -3 + Math.cos(a) * d, y = -140;
+      const x = 2 + Math.sin(a) * (d + 20), z = 13 + Math.cos(a) * (d + 20), y = -140;
       const m = new THREE.Mesh(new THREE.ConeGeometry(r, h + 140, 7), rockM); m.position.set(x, y + (h + 140) / 2, z); m.rotation.y = rnd() * 3; S.add(m);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, (h + 140) * 0.32, 7), snowM); cap.position.set(x, y + (h + 140) * 0.84 + 0.5, z); cap.rotation.y = m.rotation.y; S.add(cap);
     }
@@ -362,8 +392,184 @@ export class World {
     S.fog = new THREE.Fog(0x9a958e, 40, 320);
   }
 
+  // ------------------------------------------------------------------ fogo
+  // Chamas = um único InstancedMesh de cones aditivos (2 tons): centenas de línguas de fogo numa
+  // chamada de desenho. Cada fogo: { kind: pit | vent | jet | temp | brazier, k: intensidade 0..1 }.
+  buildFire(S, iron, stoneM) {
+    const geo = new THREE.ConeGeometry(0.17, 0.62, 6, 1, true); geo.translate(0, 0.31, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    this.flameMesh = new THREE.InstancedMesh(geo, mat, 700);
+    this.flameMesh.frustumCulled = false; this.flameMesh.count = 0;
+    S.add(this.flameMesh);
+    this._m4 = new THREE.Matrix4(); this._q4 = new THREE.Quaternion(); this._s4 = new THREE.Vector3(); this._p4 = new THREE.Vector3();
+    this._col = new THREE.Color();
+    const scorchM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+    const scorch = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16), scorchM); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.004, z); S.add(m); };
+    const coalM = new THREE.MeshBasicMaterial({ color: 0x5a1a06 });
+    const coals = (x, z, r) => { for (let i = 0; i < r * 6; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r * 0.85; const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + Math.random() * 0.08, 0), coalM); m.position.set(x + Math.cos(a) * d, 0.03, z + Math.sin(a) * d); S.add(m); } };
+    // braseiro: pedestal sólido com bacia de ferro (só ilumina; o fogo fica no alto)
+    const brazier = (x, z) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 0.75, 10), stoneM); p.position.set(x, 0.375, z); S.add(p);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.3, 12, 1, true), iron); b.position.set(x, 0.9, z); S.add(b);
+      this.cyl(x, z, 0.45, 1.05);
+      this.addFire(x, z, 0.32, 0, { kind: 'brazier', y: 0.85, hurt: false });
+    };
+    // fosso de fogo (sempre aceso): perto demais, queima
+    const pit = (x, z, r) => { scorch(x, z, r * 1.3); coals(x, z, r); this.addFire(x, z, r, 0, { kind: 'pit' }); };
+    // respiro: brasas avisam, depois uma coluna de fogo sobe por um tempo
+    const vent = (x, z, r, off) => { scorch(x, z, r * 1.2); const m = new THREE.Mesh(new THREE.CircleGeometry(r * 0.45, 10), new THREE.MeshBasicMaterial({ color: 0x1a0602 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.006, z); S.add(m); this.addFire(x, z, r, 0, { kind: 'vent', period: 300, dur: 110, warn: 60, off }); };
+    // cabeça de pedra no muro que cospe fogo em linha, em ciclos
+    const jet = (x, z, dx, dz, len, off) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(dx, dz); S.add(g);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.7), stoneM); head.position.set(0, 1.0, -0.1); g.add(head);
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.5), iron); jaw.position.set(0, 0.62, 0.2); g.add(jaw);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.05), new THREE.MeshBasicMaterial({ color: 0x220800 })); mouth.position.set(0, 0.8, 0.26); g.add(mouth);
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xff6a20 })); e.position.set(sx * 0.2, 1.15, 0.26); g.add(e); }
+      this.addFire(x + dx * 0.4, z + dz * 0.4, 0.75, 0, { kind: 'jet', dir: [dx, dz], len, period: 270, dur: 100, warn: 55, off, y: 0.8 });
+    };
+    // estrada: braseiros e uma carroça em chamas
+    for (const z of [50, 40, 30]) { brazier(-5.3, z); brazier(5.3, z); }
+    pit(3.4, 44.5, 1.2);
+    for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.22), new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 1 })); m.position.set(3.4 + (Math.random() - 0.5) * 0.8, 0.1 + i * 0.05, 44.5 + (Math.random() - 0.5) * 0.8); m.rotation.set(Math.random() * 0.4, Math.random() * 3, Math.random() * 0.4); S.add(m); }
+    // pátio: braseiros nos portões
+    brazier(-3.2, 22.6); brazier(3.2, 22.6); brazier(-13.4, 18.6);
+    // galeria em chamas
+    pit(-22, 9.5, 1.3); pit(-33.5, 16.5, 1.4); pit(-24.5, -6.5, 1.2);
+    vent(-34, -7.5, 1.5, 0); vent(-28.4, 8, 1.3, 150);
+    jet(-40.5, 4.2, 1, 0, 7.5, 0); jet(-16.5, -2.5, -1, 0, 7.5, 135);
+    brazier(-18, 22.6); brazier(-39, 22.6); brazier(-26.6, -12.4); brazier(-30.2, -12.4);
+    // arena do duelista: braseiros nos cantos (só luz)
+    for (const [x, z] of [[-39.4, -16], [-17.6, -16], [-39.4, -29.6], [-17.6, -29.6]]) brazier(x, z);
+    // pool de chão em chamas temporário (golpe carregado do gigante)
+    this.temps = [0, 1, 2].map(() => this.addFire(0, -999, 2.6, 0, { kind: 'temp', on: false }));
+  }
+  addFire(x, z, r, life, o = {}) {
+    if (life && this.temps) { // reaproveita um fogo temporário
+      const f = this.temps.find((q) => !q.on) || this.temps.reduce((a, b) => (a.life < b.life ? a : b));
+      Object.assign(f, { x, z, r, life, max: life, on: true, k: 0 });
+      f.spot.x = x; f.spot.z = z;
+      return f;
+    }
+    const f = { x, z, r, life, max: life, kind: o.kind || 'pit', y: o.y || 0, hurt: o.hurt !== false, on: o.on !== false, k: o.kind === 'pit' || o.kind === 'brazier' ? 1 : 0,
+      period: o.period, dur: o.dur, warn: o.warn, off: o.off || 0, dir: o.dir, len: o.len, warning: false, slots: [] };
+    // línguas de fogo: fora laranja, dentro amarelo
+    const n = f.kind === 'jet' ? Math.round(f.len * 3.2) : f.kind === 'brazier' ? 5 : Math.round(5 + r * r * 5);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, d = Math.sqrt(Math.random());
+      const sl = { f, a: i / n, ox: Math.cos(a) * d, oz: Math.sin(a) * d, s: 0.7 + Math.random() * 0.6, ph: Math.random() * 6.28 };
+      this.slots.push(sl, { ...sl, inner: true, s: sl.s * 0.6, ph: sl.ph + 1 });
+    }
+    f.spot = { x, y: (f.y || 0) + 1.0, z, k: f.k, big: r > 1.1 };
+    if (f.kind === 'jet') { f.spot.x = x + f.dir[0] * f.len * 0.5; f.spot.z = z + f.dir[1] * f.len * 0.5; }
+    this.lightSpots.push(f.spot);
+    this.fires.push(f);
+    return f;
+  }
+  // passo de 60 Hz: ciclos, intensidade, fagulhas e sons (fx/sfx/jogador vêm do jogo)
+  stepFires(fx, sfx, player) {
+    this.frame++;
+    const px = player.pos.x, pz = player.pos.z;
+    for (const f of this.fires) {
+      let want = 0;
+      if (!f.on) { f.k = 0; f.spot.k = 0; continue; }
+      if (f.kind === 'pit' || f.kind === 'brazier') want = 1;
+      else if (f.kind === 'temp') { want = f.life > 40 ? 1 : f.life / 40; if (--f.life <= 0) { f.on = false; } }
+      else {
+        const ph = (this.frame + f.off) % f.period;
+        want = ph < f.dur ? 1 : 0;
+        f.warning = ph >= f.period - f.warn;
+        if (ph === 0 && (px - f.x) ** 2 + (pz - f.z) ** 2 < 300) sfx.play('jet');
+      }
+      f.k += (want - f.k) * (want > f.k ? 0.25 : 0.08);
+      f.spot.k = f.kind === 'jet' || f.kind === 'vent' ? Math.max(f.k, f.warning ? 0.25 : 0) : f.k;
+      const near = (px - f.x) ** 2 + (pz - f.z) ** 2 < 1300;
+      if (!near) continue;
+      // fagulhas subindo (e aviso antes de acender)
+      const rate = f.kind === 'brazier' ? 0.15 : f.k * f.r * 0.35 + (f.warning ? 0.5 : 0);
+      for (let n = rate; n > 0; n--) {
+        if (n < 1 && Math.random() > n) break;
+        let x, z, y = f.y + 0.2;
+        if (f.kind === 'jet') { const t = f.warning && f.k < 0.2 ? Math.random() * 0.3 : Math.random(); x = f.x + f.dir[0] * f.len * t; z = f.z + f.dir[1] * f.len * t; y = 0.6 + Math.random() * 0.6; }
+        else { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * f.r * (f.warning && f.k < 0.2 ? 0.4 : 1); x = f.x + Math.cos(a) * d; z = f.z + Math.sin(a) * d; }
+        fx.ember(x, y, z, (Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 2.2, (Math.random() - 0.5) * 0.6, Math.random() < 0.6 ? 0xff7a26 : 0xffc050, 35 + Math.random() * 35);
+      }
+    }
+  }
+  // distância de p até a área de um fogo (negativa = dentro)
+  _fireDist(f, x, z) {
+    if (f.kind === 'jet') {
+      const dx = x - f.x, dz = z - f.z, t = clamp(dx * f.dir[0] + dz * f.dir[1], 0, f.len);
+      return Math.hypot(dx - f.dir[0] * t, dz - f.dir[1] * t) - f.r;
+    }
+    return Math.hypot(x - f.x, z - f.z) - f.r * 0.85;
+  }
+  // fogo que está queimando quem está em p (raio rad)
+  fireHurt(p, rad) {
+    for (const f of this.fires) if (f.on && f.hurt && f.k > 0.55 && this._fireDist(f, p.x, p.z) < rad) return f;
+    return null;
+  }
+  // empurrão para longe de fogos acesos ou prestes a acender (desvio da IA)
+  fireRepel(p, rad, out) {
+    out.set(0, 0, 0);
+    let any = false;
+    for (const f of this.fires) {
+      if (!f.on || !f.hurt || (f.k < 0.2 && !f.warning)) continue;
+      const d = this._fireDist(f, p.x, p.z);
+      if (d > rad) continue;
+      let cx = f.x, cz = f.z;
+      if (f.kind === 'jet') { const t = clamp((p.x - f.x) * f.dir[0] + (p.z - f.z) * f.dir[1], 0, f.len); cx += f.dir[0] * t; cz += f.dir[1] * t; }
+      const dx = p.x - cx, dz = p.z - cz, l = Math.hypot(dx, dz) || 1, w = 1 - Math.max(0, d) / rad;
+      out.x += dx / l * w; out.z += dz / l * w; any = true;
+    }
+    return any;
+  }
+  tickFlames(t) {
+    const M = this.flameMesh, m4 = this._m4, q = this._q4, sc = this._s4, P = this._p4, C = this._col;
+    let n = 0;
+    for (const sl of this.slots) {
+      const f = sl.f;
+      if (!f.on || f.k < 0.02) continue;
+      const fl = 0.75 + 0.25 * Math.sin(t * 14 + sl.ph) + 0.12 * Math.sin(t * 31 + sl.ph * 2);
+      let h = sl.s * f.k * fl, w = sl.s * (0.6 + f.k * 0.4);
+      if (f.kind === 'jet') {
+        // jato horizontal: cones deitados ao longo da linha, crescendo para a ponta
+        const along = sl.a * f.len * f.k;
+        P.set(f.x + f.dir[0] * along + sl.oz * 0.2, f.y + sl.ox * 0.15, f.z + f.dir[1] * along + sl.ox * 0.2);
+        q.setFromAxisAngle(this._ax || (this._ax = new THREE.Vector3()), 0);
+        this._ax.set(f.dir[1], 0, -f.dir[0]); q.setFromAxisAngle(this._ax, Math.PI / 2);
+        h *= 1.6 + sl.a * 1.4; w *= 1.6 + sl.a * 2;
+      } else {
+        const rr = f.r * (f.kind === 'temp' ? Math.min(1, (f.max - f.life) / 15 + 0.3) : 1);
+        P.set(f.x + sl.ox * rr * 0.9, f.y, f.z + sl.oz * rr * 0.9);
+        q.identity();
+        if (f.kind === 'pit' || f.kind === 'temp') h *= 1.5 + (1 - Math.hypot(sl.ox, sl.oz)) * 1.6;
+        if (f.kind === 'vent') h *= 2.5 + (1 - Math.hypot(sl.ox, sl.oz)) * 4;
+      }
+      if (sl.inner) { h *= 0.7; w *= 0.7; }
+      sc.set(w, h, w);
+      m4.compose(P, q, sc);
+      M.setMatrixAt(n, m4);
+      M.setColorAt(n, C.setHex(sl.inner ? 0xffc24a : 0xff5a14));
+      if (++n >= 700) break;
+    }
+    M.count = n;
+    M.instanceMatrix.needsUpdate = true;
+    if (M.instanceColor) M.instanceColor.needsUpdate = true;
+  }
+
   tick(t, camPos) {
-    this.lights.forEach((l, i) => { l.intensity = 28 + Math.sin(t * 13 + i * 3) * 2.5 + Math.sin(t * 29 + i) * 1.8; });
+    // luzes do pool → fogos mais próximos da câmera
+    if (camPos && this.frame % 8 === 0) {
+      const L = this.lightSpots.filter((p) => p.k > 0.05).map((p) => [p, (p.x - camPos.x) ** 2 + (p.z - camPos.z) ** 2]).sort((a, b) => a[1] - b[1]);
+      this.lights.forEach((l, i) => { l.userData.spot = L[i] ? L[i][0] : null; });
+    }
+    this.lights.forEach((l, i) => {
+      const sp = l.userData.spot;
+      if (!sp) { l.intensity = 0; return; }
+      l.position.set(sp.x, sp.y, sp.z);
+      l.intensity = (26 + Math.sin(t * 13 + i * 3) * 2.5 + Math.sin(t * 29 + i) * 1.8) * sp.k * (sp.big ? 1.4 : 1);
+    });
+    this.tickFlames(t);
     this.flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 17 + i * 1.7) * 0.15; });
     if (camPos) this.sky.position.copy(camPos);
     this.fogMat.uniforms.t.value = t;
