@@ -36,7 +36,7 @@ export class Character {
     this.regenDelay = 0; this.poiseTimer = 0; this.walkPhase = 0; this.blockW = 0;
     this.queued = null; this.pendingDeath = false; this.sprinting = false; this.blocking = false;
     copyPose(this.out, this.base); copyPose(this.from, this.base); this.blendT = 1; this.blendDur = 1;
-    this.stepped = false;
+    this.stepped = false; this.lastDir = null;
     this.animate();
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
   }
@@ -194,6 +194,7 @@ export class Character {
     this.rig.root.updateMatrixWorld(true);
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
     this.rig.blade(this.bladeA, this.bladeB);
+    this.game.combat?.constrainBlade(this);
   }
 
   // subclasses

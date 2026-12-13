@@ -148,92 +148,108 @@ export function buildModel(rig, o) {
 
   // ---- pélvis: cinto, saia de malha, escarcelas, tabardo
   const P = rig.pelvis;
-  add(P, lathe([[0.19 * b, 0.07], [0.21 * b, -0.06], [0.25 * b, -0.24], [0.28 * b, hollow ? -0.46 : -0.34]]), M.mail, [0, 0, 0], [0, 0, 0], [1, 1, 0.78]);
-  add(P, new THREE.TorusGeometry(0.205 * b, 0.024, 6, 22), M.leather, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.78, 1]);
-  add(P, new THREE.BoxGeometry(0.06, 0.05, 0.02), M.trim, [0, 0.05, 0.165 * b]);
+  add(P, lathe([[0.165 * b, 0.07], [0.185 * b, -0.06], [0.215 * b, -0.24], [0.24 * b, hollow ? -0.46 : -0.34]]), M.mail, [0, 0, 0], [0, 0, 0], [1, 1, 0.78]);
+  add(P, new THREE.TorusGeometry(0.175 * b, 0.02, 6, 22), M.leather, [0, 0.05, 0], [Math.PI / 2, 0, 0], [1, 0.8, 1]);
+  add(P, new THREE.BoxGeometry(0.06, 0.05, 0.02), M.trim, [0, 0.05, 0.135 * b]);
   for (const s of [-1, 1]) {
-    add(P, cyl(0.23 * b, 0.28 * b, 0.22, 8, true, s > 0 ? 0.2 : -1.1, 0.9), M.plate, [0, -0.08, 0], [0, 0, 0], [1, 1, 0.82]);
+    add(P, cyl(0.195 * b, 0.235 * b, 0.2, 8, true, s > 0 ? 0.2 : -1.1, 0.9), M.plate, [0, -0.08, 0], [0, 0, 0], [1, 1, 0.82]);
   }
   if (!hollow) {
     // bainha no quadril esquerdo e bolsa de couro no direito
-    const sg = new THREE.Group(); sg.position.set(0.21, 0.0, -0.06); sg.rotation.set(0.32, 0, 0.08); P.add(sg);
+    const sg = new THREE.Group(); sg.position.set(0.185, 0.0, -0.05); sg.rotation.set(0.32, 0, 0.08); P.add(sg);
     add(sg, cyl(0.03, 0.022, 0.72, 8), M.leather, [0, -0.36, 0], [0, 0, 0], [1.6, 1, 0.6]);
     add(sg, cyl(0.034, 0.034, 0.06, 8), M.trim, [0, -0.7, 0], [0, 0, 0], [1.6, 1, 0.6]);
-    add(P, new THREE.BoxGeometry(0.1, 0.11, 0.06), M.leather, [-0.2, -0.04, 0.08], [0, 0.5, 0]);
+    add(P, new THREE.BoxGeometry(0.1, 0.11, 0.06), M.leather, [-0.17, -0.04, 0.07], [0, 0.5, 0]);
   }
-  const front = add(P, raggedPanel(0.26 * b, 0.22 * b, hollow ? 0.7 : 0.58, 6, 11), M.cloth, [0, 0.02, 0.175 * b]);
-  const back = add(P, raggedPanel(0.3 * b, 0.26 * b, hollow ? 0.75 : 0.6, 7, 29), M.cloth, [0, 0.02, -0.17 * b]);
+  const front = add(P, raggedPanel(0.2 * b, 0.18 * b, hollow ? 0.7 : 0.58, 6, 11), M.cloth, [0, 0.02, 0.145 * b]);
+  const back = add(P, raggedPanel(0.24 * b, 0.22 * b, hollow ? 0.75 : 0.6, 7, 29), M.cloth, [0, 0.02, -0.14 * b]);
   rig.cloth.push({ mesh: front, kind: 'front' }, { mesh: back, kind: 'back' });
 
   // ---- tronco
-  add(rig.spine, lathe([[0.17 * b, -0.02], [0.19 * b, 0.1], [0.2 * b, 0.2]]), M.leather, [0, 0, 0], [0, 0, 0], [1, 1, 0.75]);
+  add(rig.spine, lathe([[0.155 * b, -0.02], [0.158 * b, 0.1], [0.172 * b, 0.2]]), M.leather, [0, 0, 0], [0, 0, 0], [1, 1, 0.75]);
   const C = rig.chest;
   const torso = hollow
-    ? [[0.2, -0.18], [0.25, -0.08], [0.3, 0.05], [0.32, 0.17], [0.3, 0.28], [0.22, 0.35], [0.13, 0.38]]
-    : [[0.19, -0.17], [0.235, -0.08], [0.28, 0.05], [0.295, 0.16], [0.27, 0.27], [0.2, 0.34], [0.12, 0.37]];
-  add(C, lathe(torso.map(([r, y]) => [r * b, y]), 18), M.plate, [0, 0, 0], [0, 0, 0], [1, 1, 0.68]);
-  add(C, new THREE.BoxGeometry(0.018, 0.42, 0.02), M.plate, [0, 0.08, 0.198 * b], [-0.08, 0, 0]); // quilha
-  for (const [y, r] of [[-0.19, 0.2], [-0.245, 0.21]]) add(C, cyl(r * b, (r + 0.015) * b, 0.06, 16, true), M.plate, [0, y, 0], [0, 0, 0], [1, 1, 0.72]);
-  add(C, lathe([[0.16 * b, 0.3], [0.15 * b, 0.36], [0.115, 0.42], [0.105, 0.46]]), M.dark, [0, 0, 0], [0, 0, 0], [1, 1, 0.85]); // gorjal
+    ? [[0.16, -0.18], [0.18, -0.08], [0.215, 0.05], [0.235, 0.17], [0.23, 0.27], [0.18, 0.34], [0.1, 0.37]]
+    : [[0.16, -0.17], [0.178, -0.08], [0.212, 0.05], [0.232, 0.16], [0.228, 0.26], [0.18, 0.33], [0.1, 0.365]];
+  add(C, lathe(torso.map(([r, y]) => [r * b, y]), 18), M.plate, [0, 0, 0], [0, 0, 0], [1, 1, 0.74]);
+  add(C, new THREE.BoxGeometry(0.018, 0.42, 0.02), M.plate, [0, 0.08, 0.168 * b], [-0.08, 0, 0]); // quilha
+  for (const [y, r] of [[-0.19, 0.165], [-0.245, 0.172]]) add(C, cyl(r * b, (r + 0.012) * b, 0.06, 16, true), M.plate, [0, y, 0], [0, 0, 0], [1, 1, 0.78]);
+  add(C, lathe([[0.13 * b, 0.3], [0.115 * b, 0.36], [0.088, 0.42], [0.08, 0.46]]), M.dark); // gorjal
   if (!hollow) {
     // boldrié de couro atravessado no peito
-    add(C, new THREE.TorusGeometry(0.3, 0.018, 4, 28), M.leather, [0, 0.07, 0], [0, 0, 0.75], [0.95, 1, 0.72]);
-    add(C, new THREE.BoxGeometry(0.05, 0.06, 0.02), M.trim, [0.12, 0.2, 0.2], [0, 0, 0.75]);
+    add(C, new THREE.TorusGeometry(0.23, 0.014, 4, 28), M.leather, [0, 0.07, 0], [0, 0, 0.75], [0.95, 1, 0.8]);
+    add(C, new THREE.BoxGeometry(0.05, 0.06, 0.02), M.trim, [0.09, 0.19, 0.165], [0, 0, 0.75]);
   } else {
     // capa rasgada nas costas
-    const capeG = new THREE.Group(); capeG.position.set(0, 0.33, -0.2 * b); C.add(capeG);
-    add(capeG, raggedPanel(0.55 * b, 0.75 * b, 1.25, 9, 5), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
+    const capeG = new THREE.Group(); capeG.position.set(0, 0.33, -0.15 * b); C.add(capeG);
+    add(capeG, raggedPanel(0.42 * b, 0.62 * b, 1.3, 9, 5), M.cloth, [0, 0, 0], [0, Math.PI, 0]);
     rig.cloth.push({ mesh: capeG, kind: 'cape', sway: 0 });
   }
   // ombreiras em camadas
   for (const s of [-1, 1]) {
-    const g = new THREE.Group(); g.position.set(s * 0.27 * b, 0.3, 0); g.rotation.z = -s * 0.42; C.add(g);
-    const r = (hollow ? 0.19 : 0.155) * b;
-    add(g, sphere(r, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), M.plate, [0, 0, 0], [0, 0, 0], [1.05, 0.85, 1.05]);
+    const g = new THREE.Group(); g.position.set(s * 0.235 * b, 0.29, 0); g.rotation.z = -s * 0.5; C.add(g);
+    const r = (hollow ? 0.13 : 0.12) * b;
+    add(g, sphere(r, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), M.plate, [0, 0, 0], [0, 0, 0], [1, 0.75, 1.1]);
     for (let i = 1; i <= (hollow ? 3 : 2); i++) {
-      add(g, cyl(r * (1.02 + i * 0.03), r * (1.08 + i * 0.03), 0.05, 16, true), i % 2 ? M.dark : M.plate, [0, -0.02 - i * 0.045, 0], [0, 0, 0], [1.05, 1, 1.05]);
+      add(g, cyl(r * (1.02 + i * 0.03), r * (1.08 + i * 0.03), 0.05, 16, true), i % 2 ? M.dark : M.plate, [0, -0.015 - i * 0.04, 0], [0, 0, 0], [1, 1, 1.1]);
     }
-    if (!hollow) add(g, new THREE.TorusGeometry(r * 1.03, 0.008, 4, 24), M.trim, [0, -0.005, 0], [Math.PI / 2, 0, 0], [1.05, 1.05, 1]);
+    if (!hollow) add(g, new THREE.TorusGeometry(r * 1.03, 0.008, 4, 24), M.trim, [0, -0.005, 0], [Math.PI / 2, 0, 0], [1, 1.1, 1]);
   }
 
   // ---- cabeça
   const N = rig.neck;
   if (hollow) {
-    add(N, lathe([[0.0, 0.35], [0.11, 0.33], [0.15, 0.25], [0.155, 0.12], [0.15, 0.0], [0.13, -0.04]], 16), M.dark);
-    add(N, lathe([[0.0, 0.47], [0.1, 0.43], [0.18, 0.3], [0.2, 0.12], [0.21, -0.04], [0.26, -0.1]], 14), M.cloth, [0, 0, -0.03], [0, 0, 0], [1, 1, 1.12]); // capuz
-    add(N, sphere(0.13, 12, 8, -1.1, 2.2, 0.5, 1.6), M.void, [0, 0.13, 0.05]); // rosto em sombra
-    for (const s of [-1, 1]) add(N, sphere(0.014, 6, 4), M.eye, [s * 0.045, 0.16, 0.165]);
-    add(N, cyl(0.158, 0.14, 0.12, 12, true, -0.9, 1.8), M.plate, [0, 0.05, 0]); // mentonière
+    add(N, lathe([[0.0, 0.33], [0.1, 0.31], [0.128, 0.24], [0.132, 0.12], [0.126, 0.0], [0.11, -0.04]], 16), M.dark);
+    add(N, lathe([[0.0, 0.44], [0.09, 0.4], [0.15, 0.29], [0.165, 0.12], [0.17, -0.04], [0.2, -0.1]], 14), M.cloth, [0, 0, -0.025], [0, 0, 0], [1, 1, 1.12]); // capuz
+    add(N, sphere(0.112, 12, 8, -1.1, 2.2, 0.5, 1.6), M.void, [0, 0.13, 0.045]); // rosto em sombra
+    for (const s of [-1, 1]) add(N, sphere(0.012, 6, 4), M.eye, [s * 0.038, 0.16, 0.145]);
+    add(N, cyl(0.136, 0.12, 0.12, 12, true, -0.9, 1.8), M.plate, [0, 0.05, 0]); // mentonière
   } else {
-    add(N, lathe([[0.0, 0.345], [0.07, 0.335], [0.115, 0.3], [0.14, 0.24], [0.148, 0.15], [0.143, 0.06], [0.125, 0.0], [0.108, -0.03]], 18), M.plate);
-    add(N, cyl(0.155, 0.142, 0.15, 14, true, -1.05, 2.1), M.plate, [0, 0.12, 0.004]); // viseira
-    add(N, new THREE.BoxGeometry(0.17, 0.016, 0.02), M.void, [0, 0.175, 0.146]); // fenda
-    add(N, new THREE.BoxGeometry(0.15, 0.012, 0.02), M.void, [0, 0.145, 0.15]);
-    add(N, new THREE.TorusGeometry(0.152, 0.011, 4, 18, Math.PI), M.plate, [0, 0.17, 0], [0, Math.PI / 2, 0]); // crista
-    for (let i = 0; i < 4; i++) add(N, new THREE.BoxGeometry(0.008, 0.035, 0.01), M.void, [-0.06 + 0.008 * i, 0.07, 0.14 + 0.001 * i], [0, -0.35, 0]);
+    add(N, lathe([[0.0, 0.33], [0.065, 0.32], [0.105, 0.29], [0.126, 0.23], [0.132, 0.15], [0.128, 0.06], [0.112, 0.0], [0.096, -0.03]], 18), M.plate);
+    add(N, cyl(0.138, 0.127, 0.15, 14, true, -1.05, 2.1), M.plate, [0, 0.12, 0.004]); // viseira
+    add(N, new THREE.BoxGeometry(0.15, 0.015, 0.02), M.void, [0, 0.175, 0.131]); // fenda
+    add(N, new THREE.BoxGeometry(0.13, 0.011, 0.02), M.void, [0, 0.145, 0.134]);
+    add(N, new THREE.TorusGeometry(0.136, 0.01, 4, 18, Math.PI), M.plate, [0, 0.16, 0], [0, Math.PI / 2, 0]); // crista
+    for (let i = 0; i < 4; i++) add(N, new THREE.BoxGeometry(0.008, 0.035, 0.01), M.void, [-0.055 + 0.008 * i, 0.07, 0.125 + 0.001 * i], [0, -0.35, 0]);
   }
 
-  // ---- braços
+  // ---- braços: perfil anatômico (deltoide, bíceps, antebraço) com placas por cima
+  // limb(): sólido de revolução ao longo de -Y a partir de [raio, y]; fecha nas pontas
+  const limb = (pts, k = b) => lathe([[0, pts[0][1]], ...pts.map(([r, y]) => [r * k, y]), [0, pts[pts.length - 1][1]]], 14);
+  const armU = limb([[0.056, 0.03], [0.063, -0.03], [0.064, -0.1], [0.058, -0.19], [0.05, -0.27], [0.047, -0.31]]);
+  const armUp = limb([[0.068, -0.05], [0.07, -0.1], [0.064, -0.18], [0.057, -0.24]]);
+  const armF = limb([[0.05, 0.02], [0.057, -0.04], [0.056, -0.1], [0.047, -0.19], [0.038, -0.27], [0.036, -0.29]]);
+  const armFp = limb([[0.061, -0.05], [0.06, -0.11], [0.05, -0.19], [0.043, -0.24]]);
   for (const [U, F, H] of [[rig.uR, rig.fR, rig.handR], [rig.uL, rig.fL, rig.handL]]) {
-    add(U, sphere(0.06 * b, 10, 8), M.mail, [0, -0.02, 0]);
-    add(U, cyl(0.064 * b, 0.056 * b, 0.22, 12), M.plate, [0, -0.15, 0]);
-    add(U, cyl(0.05 * b, 0.05 * b, 0.28, 8), M.mail, [0, -0.15, 0]);
-    add(F, sphere(0.066 * b, 12, 8), M.plate, [0, 0, 0], [0, 0, 0], [1, 1, 1.15]); // cotoveleira
-    add(F, cyl(0.058 * b, 0.048 * b, 0.22, 12), M.plate, [0, -0.15, 0]);
-    add(F, cyl(0.066 * b, 0.058 * b, 0.07, 12, true), M.dark, [0, -0.24, 0]); // punho da manopla
-    add(H, new THREE.CapsuleGeometry(0.043 * b, 0.05, 4, 10), M.dark, [0, 0, 0], [0, 0, Math.PI / 2], [1, 1, 1.15]);
+    add(U, armU, M.mail);
+    add(U, armUp, M.plate);
+    add(U, cyl(0.066 * b, 0.066 * b, 0.025, 14, true), M.dark, [0, -0.055, 0]); // borda da braçadeira
+    add(F, sphere(0.056 * b, 14, 10), M.plate, [0, 0, 0], [0, 0, 0], [1, 1, 1.2]); // cotoveleira
+    add(F, sphere(0.036 * b, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.dark, [0, 0, -0.06], [-Math.PI / 2, 0, 0], [1.3, 0.6, 1]); // aba
+    add(F, armF, M.mail);
+    add(F, armFp, M.plate);
+    add(F, lathe([[0.04 * b, -0.23], [0.056 * b, -0.27], [0.06 * b, -0.3]], 14), M.dark); // punho alargado da manopla
+    // manopla: palma + dedos fechados no cabo + polegar
+    add(H, new THREE.BoxGeometry(0.075 * b, 0.085 * b, 0.1), M.dark, [0, 0.008, -0.005]);
+    add(H, new THREE.CapsuleGeometry(0.028 * b, 0.06, 4, 8), M.dark, [0, -0.03, 0], [0, 0, Math.PI / 2], [1, 1, 1.5]);
+    add(H, new THREE.CapsuleGeometry(0.016 * b, 0.03, 3, 6), M.dark, [0.04, 0.0, 0.03], [0.6, 0, 0]);
   }
 
-  // ---- pernas
+  // ---- pernas: coxa, joelho, panturrilha, com coxote, joelheira e greva
+  const thigh = limb([[0.088, 0.03], [0.097, -0.04], [0.095, -0.14], [0.084, -0.28], [0.068, -0.42], [0.062, -0.46]]);
+  const cuisse = limb([[0.1, -0.02], [0.1, -0.12], [0.088, -0.26], [0.072, -0.38]]);
+  const shin = limb([[0.058, 0.02], [0.066, -0.06], [0.068, -0.13], [0.056, -0.26], [0.044, -0.39], [0.046, -0.44]]);
+  const greave = limb([[0.064, -0.04], [0.072, -0.12], [0.06, -0.26], [0.049, -0.38]]);
   for (const L of [rig.legR, rig.legL]) {
-    add(L.hip, new THREE.CapsuleGeometry(0.082 * b, 0.3, 4, 10), M.mail, [0, -0.22, 0]);
-    add(L.hip, cyl(0.097 * b, 0.078 * b, 0.32, 12), M.plate, [0, -0.2, 0.008]);
-    add(L.knee, sphere(0.072 * b, 12, 8), M.plate, [0, 0, 0.025], [0, 0, 0], [1, 1, 1.1]);
-    add(L.knee, sphere(0.05 * b, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.dark, [0, 0.0, 0.07], [Math.PI / 2, 0, 0], [1.2, 0.5, 1]);
-    add(L.knee, cyl(0.07 * b, 0.055 * b, 0.38, 12), M.plate, [0, -0.23, 0]);
-    add(L.knee, cyl(0.06 * b, 0.058 * b, 0.05, 12, true), M.dark, [0, -0.43, 0]);
-    add(L.foot, new THREE.CapsuleGeometry(0.052 * b, 0.15, 4, 10), M.dark, [0, -0.045, 0.06], [Math.PI / 2, 0, 0], [1.15, 1, 0.75]);
-    add(L.foot, new THREE.BoxGeometry(0.11 * b, 0.02, 0.26), M.leather, [0, -0.085, 0.06]);
+    add(L.hip, thigh, M.mail);
+    add(L.hip, cuisse, M.plate, [0, 0, 0.006]);
+    add(L.knee, sphere(0.062 * b, 14, 10), M.plate, [0, 0, 0.022], [0, 0, 0], [1, 1, 1.1]);
+    add(L.knee, sphere(0.045 * b, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.dark, [0, 0.0, 0.065], [Math.PI / 2, 0, 0], [1.3, 0.5, 1]);
+    add(L.knee, shin, M.mail);
+    add(L.knee, greave, M.plate);
+    add(L.knee, cyl(0.052 * b, 0.05 * b, 0.05, 14, true), M.dark, [0, -0.43, 0]);
+    add(L.foot, new THREE.CapsuleGeometry(0.048 * b, 0.15, 4, 10), M.dark, [0, -0.045, 0.06], [Math.PI / 2, 0, 0], [1.1, 1, 0.75]);
+    add(L.foot, new THREE.BoxGeometry(0.1 * b, 0.02, 0.26), M.leather, [0, -0.082, 0.06]);
   }
 
   // ---- arma (lâmina ao longo de +Z da mão direita)
@@ -260,9 +276,9 @@ export function buildModel(rig, o) {
     const fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0.1 });
     add(S, face, fm, [0, 0.02, 0.078], [0, 0, 0], [0.93, 0.93, 1]);
     add(S, new THREE.BoxGeometry(0.07, 0.05, 0.05), M.leather, [0, 0.02, 0.02]);
-    const back = S.clone(); back.position.set(0, 0.06, -0.21); back.rotation.set(0.12, Math.PI, 0.2); back.visible = false;
+    const back = S.clone(); back.position.set(0, 0.06, -0.185); back.rotation.set(0.12, Math.PI, 0.2); back.visible = false;
     rig.chest.add(back); rig.shieldBack = back;
   }
 
-  rig.scaled.add(blobShadow(0.6 * b));
+  rig.scaled.add(blobShadow(0.5 * b));
 }
