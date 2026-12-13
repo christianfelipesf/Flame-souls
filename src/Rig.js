@@ -1,0 +1,122 @@
+// Esqueleto do personagem: pernas em FK, braços em IK de dois ossos. Olha para +Z local.
+// A parte visual (armadura, arma, escudo) é montada por src/Models.js.
+import * as THREE from 'three';
+import { DEG, clamp } from './util.js';
+import { buildModel } from './Models.js';
+
+const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _p = new THREE.Vector3();
+const _e = new THREE.Vector3(), _h = new THREE.Vector3(), _d = new THREE.Vector3();
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const DOWN = new THREE.Vector3(0, -1, 0);
+const POLE_R = new THREE.Vector3(-0.6, -0.5, -0.6);
+const POLE_L = new THREE.Vector3(0.6, -0.5, -0.6);
+
+function sph(az, el, out) {
+  const ce = Math.cos(el * DEG);
+  return out.set(Math.sin(az * DEG) * ce, Math.sin(el * DEG), Math.cos(az * DEG) * ce);
+}
+// base ortonormal: z = direção, x = horizontal perpendicular, girada por roll
+function basisQuat(yaw, pitch, roll, q) {
+  sph(yaw, pitch, _z);
+  _x.set(Math.cos(yaw * DEG), 0, -Math.sin(yaw * DEG));
+  _y.crossVectors(_z, _x);
+  const cr = Math.cos(roll * DEG), sr = Math.sin(roll * DEG);
+  _v.copy(_x).multiplyScalar(cr).addScaledVector(_y, sr);
+  _y.crossVectors(_z, _v);
+  _m.makeBasis(_v, _y, _z);
+  return q.setFromRotationMatrix(_m);
+}
+
+export class Rig {
+  constructor(o) {
+    this.o = o;
+    const bulk = o.bulk || 1;
+    this.root = new THREE.Group();
+    const sg = new THREE.Group(); sg.scale.setScalar(o.scale); this.root.add(sg);
+    this.scaled = sg;
+    this.tumble = new THREE.Group(); this.tumble.position.y = 0.55; sg.add(this.tumble);
+    this.pelvis = new THREE.Group(); this.pelvis.rotation.order = 'YXZ'; this.tumble.add(this.pelvis);
+    this.spine = new THREE.Group(); this.spine.position.y = 0.08; this.spine.rotation.order = 'YXZ'; this.pelvis.add(this.spine);
+    this.chest = new THREE.Group(); this.chest.position.y = 0.22; this.chest.rotation.order = 'YXZ'; this.spine.add(this.chest);
+    this.neck = new THREE.Group(); this.neck.position.y = 0.36; this.neck.rotation.order = 'YXZ'; this.chest.add(this.neck);
+    this.shR = new THREE.Vector3(-0.25 * bulk, 0.25, 0);
+    this.shL = new THREE.Vector3(0.25 * bulk, 0.25, 0);
+    this.ua = 0.3; this.fa = 0.28;
+    // segmentos dos braços: grupos cujo -Y aponta para a próxima articulação
+    this.uR = new THREE.Group(); this.fR = new THREE.Group();
+    this.uL = new THREE.Group(); this.fL = new THREE.Group();
+    this.handR = new THREE.Group(); this.handL = new THREE.Group();
+    this.chest.add(this.uR, this.fR, this.uL, this.fL, this.handR, this.handL);
+    const mkLeg = (side) => {
+      const hip = new THREE.Group(); hip.rotation.order = 'YXZ';
+      hip.position.set(side * 0.11 * bulk, -0.05, 0); this.pelvis.add(hip);
+      const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
+      const foot = new THREE.Group(); foot.position.y = -0.45; knee.add(foot);
+      return { hip, knee, foot };
+    };
+    this.legR = mkLeg(-1); this.legL = mkLeg(1);
+    this.cloth = []; // painéis de pano que balançam {mesh, kind}
+    buildModel(this, o);
+  }
+
+  _arm(S, az, el, reach, pole, upper, fore, hand, fy, fp, fr) {
+    const a = this.ua, b = this.fa;
+    sph(az, el, _d);
+    _h.copy(S).addScaledVector(_d, (a + b) * clamp(reach, 0.2, 1));
+    _t.subVectors(_h, S);
+    let d = _t.length();
+    d = clamp(d, Math.abs(a - b) + 1e-3, a + b - 1e-3);
+    _t.normalize();
+    const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+    const sinA = Math.sqrt(1 - cosA * cosA);
+    _p.copy(pole).addScaledVector(_t, -pole.dot(_t));
+    if (_p.lengthSq() < 1e-6) _p.set(0, 0, -1);
+    _p.normalize();
+    _e.copy(S).addScaledVector(_t, cosA * a).addScaledVector(_p, sinA * a);
+    _h.copy(S).addScaledVector(_t, d);
+    upper.position.copy(S);
+    upper.quaternion.setFromUnitVectors(DOWN, _v.subVectors(_e, S).normalize());
+    fore.position.copy(_e);
+    fore.quaternion.setFromUnitVectors(DOWN, _v.subVectors(_h, _e).normalize());
+    hand.position.copy(_h);
+    basisQuat(fy, fp, fr, hand.quaternion);
+  }
+
+  apply(p) {
+    const D = DEG;
+    this.tumble.rotation.x = p.roll * D;
+    this.tumble.position.y = 0.55 + p.lift;
+    this.pelvis.position.y = 0.45 + p.pY;
+    this.pelvis.rotation.set(p.pP * D, p.pYaw * D, 0);
+    this.spine.rotation.set(p.sp * D, 0, 0);
+    this.chest.rotation.set(p.chP * D, p.chY * D, p.chR * D);
+    this.neck.rotation.set(p.nk * D, -p.chY * 0.35 * D, 0);
+    // agachamento: compensa joelhos quando a pélvis desce
+    const crouch = Math.max(0, -p.pY);
+    const al = Math.acos(clamp((0.9 - crouch) / 0.9, -1, 1));
+    const R = this.legR, L = this.legL;
+    R.hip.rotation.set(p.hRx * D - al, 0, p.hRz * D);
+    R.knee.rotation.x = p.kR * D + 2 * al;
+    R.foot.rotation.x = -(p.hRx + p.kR) * D * 0.5 - al;
+    L.hip.rotation.set(p.hLx * D - al, 0, p.hLz * D);
+    L.knee.rotation.x = p.kL * D + 2 * al;
+    L.foot.rotation.x = -(p.hLx + p.kL) * D * 0.5 - al;
+    this._arm(this.shR, p.rAz, p.rEl, p.rRe, POLE_R, this.uR, this.fR, this.handR, p.bY, p.bP, p.bR);
+    this._arm(this.shL, p.lAz, p.lEl, p.lRe, POLE_L, this.uL, this.fL, this.handL, p.sY, p.sP, p.sR);
+    // pano: frente acompanha a perna mais à frente, trás a mais atrás; capa pende na vertical
+    const fwdLeg = Math.min(p.hRx, p.hLx) * D - al, backLeg = Math.max(p.hRx, p.hLx) * D;
+    const lean = (p.sp + p.chP + p.pP) * D;
+    for (const c of this.cloth) {
+      if (c.kind === 'front') c.mesh.rotation.x = Math.min(0, fwdLeg * 0.85);
+      else if (c.kind === 'back') c.mesh.rotation.x = Math.max(0, backLeg * 0.85);
+      else if (c.kind === 'cape') c.mesh.rotation.x = Math.max(0.06, -lean + 0.1) + c.sway;
+    }
+  }
+
+  blade(outA, outB) {
+    outA.set(0, 0, this.hiltZ).applyMatrix4(this.handR.matrixWorld);
+    outB.set(0, 0, this.tipZ).applyMatrix4(this.handR.matrixWorld);
+  }
+  shieldCenter(out) { return out.set(0, 0, 0.08).applyMatrix4(this.handL.matrixWorld); }
+}

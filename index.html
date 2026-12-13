@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Flame Souls — protótipo de combate</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #d8cfbf;
+    font-family: Georgia, 'Times New Roman', serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #app canvas { display: block; }
+  #touchzone { position: fixed; inset: 0; }
+  /* HUD */
+  #hud { position: fixed; left: 24px; top: 20px; width: min(46vw, 420px); pointer-events: none; }
+  .bar { position: relative; height: 10px; margin-bottom: 6px; background: rgba(0,0,0,.6); border: 1px solid #5d544a; }
+  .bar > div { position: absolute; left: 0; top: 0; bottom: 0; }
+  #hpGhost { background: #c9b98a; } #hp { background: #8e1a16; }
+  #st { background: #3f7a35; } .bar.st { width: 70%; } .bar.empty { border-color: #a33; }
+  #boss { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); width: min(70vw, 640px); pointer-events: none; transition: opacity .6s; }
+  #boss .name { font-size: 15px; letter-spacing: 1px; margin-bottom: 4px; text-shadow: 0 0 4px #000; }
+  #boss .bar { height: 9px; } #ehpGhost { background: #c9b98a; } #ehp { background: #8e1a16; }
+  body.touch #boss { left: 20px; transform: none; width: 42vw; bottom: 14px; }
+  #reticle { position: fixed; left: 0; top: 0; width: 14px; height: 14px; border-radius: 50%; display: none; pointer-events: none;
+    background: radial-gradient(#fff 0 25%, rgba(255,255,255,.4) 35%, transparent 70%); }
+  #msg { position: fixed; top: 40%; width: 100%; text-align: center; font-size: clamp(36px, 7vw, 80px); letter-spacing: 6px;
+    opacity: 0; transition: opacity 1.4s; pointer-events: none; text-shadow: 0 0 20px #000; }
+  #msg.died { color: #8e1a16; } #msg.won { color: #d6c48c; }
+  #sub { position: fixed; top: calc(40% + clamp(50px, 9vw, 100px)); width: 100%; text-align: center; font-size: 15px; opacity: 0; transition: opacity 1.4s; pointer-events: none; }
+  #flash { position: fixed; top: 30%; width: 100%; text-align: center; font-size: 22px; letter-spacing: 4px; color: #ffe2a0; opacity: 0; pointer-events: none; }
+  #flash.show { animation: fl 0.9s ease-out; }
+  @keyframes fl { 0% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1); } }
+  #info { position: fixed; right: 10px; top: 10px; font: 12px monospace; white-space: pre; background: rgba(0,0,0,.6); padding: 6px; display: none; pointer-events: none; color: #9f9; }
+  /* início */
+  #start { position: fixed; inset: 0; background: rgba(8,7,6,.86); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 10; cursor: pointer; transition: opacity .5s; }
+  #start.hidden { opacity: 0; pointer-events: none; }
+  #start h1 { font-weight: normal; letter-spacing: 8px; margin: 0 0 6px; font-size: clamp(28px, 6vw, 52px); color: #e0d2b4; }
+  #start p { margin: 4px; font-size: 14px; color: #a99f8e; }
+  #start table { margin: 18px auto; font-size: 13px; border-collapse: collapse; color: #c8bfae; }
+  #start td { padding: 3px 12px; text-align: left; } #start td:first-child { color: #e8d9b0; text-align: right; }
+  #start .go { margin-top: 10px; font-size: 18px; letter-spacing: 3px; color: #e8d9b0; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .4; } }
+  body.touch #start table { display: none; }
+  /* controles de toque */
+  #mobile { display: none; }
+  body.touch #mobile { display: block; }
+  #stick { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.05); pointer-events: none; opacity: 0; left: 18vw; top: 75vh; }
+  #stick.on { opacity: 1; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.3); transform: translate(-50%,-50%); }
+  .btn { position: fixed; border-radius: 50%; border: 2px solid rgba(230,215,180,.45); background: rgba(20,18,15,.55); color: #e6d7b4;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-family: inherit; touch-action: none; }
+  .btn.down { background: rgba(230,215,180,.35); }
+  #bLight { right: calc(22px + env(safe-area-inset-right)); bottom: 150px; width: 82px; height: 82px; font-size: 15px; }
+  #bHeavy { right: calc(112px + env(safe-area-inset-right)); bottom: 190px; width: 70px; height: 70px; }
+  #bRoll  { right: calc(36px + env(safe-area-inset-right)); bottom: 40px; width: 90px; height: 90px; font-size: 15px; }
+  #bBlock { right: calc(140px + env(safe-area-inset-right)); bottom: 90px; width: 76px; height: 76px; }
+  #bParry { right: calc(200px + env(safe-area-inset-right)); bottom: 180px; width: 58px; height: 58px; font-size: 12px; }
+  #bLock  { right: calc(28px + env(safe-area-inset-right)); bottom: 250px; width: 58px; height: 58px; font-size: 12px; }
+</style>
+<script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="touchzone"></div>
+
+<div id="hud">
+  <div class="bar"><div id="hpGhost"></div><div id="hp"></div></div>
+  <div class="bar st"><div id="st"></div></div>
+</div>
+<div id="boss"><div class="name">Cavaleiro Carcomido</div><div class="bar"><div id="ehpGhost"></div><div id="ehp"></div></div></div>
+<div id="reticle"></div>
+<div id="flash"></div>
+<div id="msg"></div><div id="sub"></div>
+<div id="info"></div>
+
+<div id="mobile">
+  <div id="stick"><div id="knob"></div></div>
+  <button class="btn" id="bLight">Leve</button>
+  <button class="btn" id="bHeavy">Pesado</button>
+  <button class="btn" id="bRoll">Rolar</button>
+  <button class="btn" id="bBlock">Escudo</button>
+  <button class="btn" id="bParry">Aparar</button>
+  <button class="btn" id="bLock">Lock</button>
+</div>
+
+<div id="start">
+  <h1>FLAME SOULS</h1>
+  <p>protótipo de combate corpo a corpo</p>
+  <table>
+    <tr><td>WASD</td><td>mover</td></tr>
+    <tr><td>Espaço / Shift</td><td>toque: rolar · segurar: correr · parado: passo atrás</td></tr>
+    <tr><td>Clique esq. / J</td><td>ataque leve</td></tr>
+    <tr><td>Clique dir. / K</td><td>ataque pesado</td></tr>
+    <tr><td>E (segurar)</td><td>escudo</td></tr>
+    <tr><td>F</td><td>aparar (parry) → ataque leve = riposte</td></tr>
+    <tr><td>Q / Tab</td><td>lock-on</td></tr>
+    <tr><td>Mouse / setas</td><td>câmera</td></tr>
+    <tr><td>H · R</td><td>hitboxes/debug · recomeçar</td></tr>
+  </table>
+  <p>Mobile: joystick à esquerda · arraste à direita gira a câmera · Rolar segurado = correr</p>
+  <div class="go">clique / toque para começar</div>
+</div>
+<script type="module" src="./index.js"></script>
+</body>
+</html>
