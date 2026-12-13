@@ -1,11 +1,16 @@
 // Detecção de acertos (lâmina varrida vs cápsula) e resolução: i-frames, aparar, bloqueio,
 // dano, poise/hyper armor, stagger e hitstop.
 import * as THREE from 'three';
-import { segSegDist2, angleDiff, DEG } from './util.js';
+import { segSegDist2, segST, angleDiff, DEG, clamp } from './util.js';
+import { ARENA } from './Character.js';
 
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c0 = new THREE.Vector3(), c1 = new THREE.Vector3();
 const hitPt = new THREE.Vector3(), sprayDir = new THREE.Vector3();
 const SUB = 5;
+const O = new THREE.Vector3(), d = new THREE.Vector3(), d0 = new THREE.Vector3(), h = new THREE.Vector3(), tp = new THREE.Vector3();
+const cA = new THREE.Vector3(), cB = new THREE.Vector3(), away = new THREE.Vector3();
+const qr = new THREE.Quaternion(), qc = new THREE.Quaternion(), qci = new THREE.Quaternion();
+const GROUND = 0.03, WALL = ARENA - 0.04;
 
 export class Combat {
   constructor(game) { this.game = game; }
@@ -33,10 +38,88 @@ export class Combat {
     return false;
   }
 
+  // Restrição física da lâmina: gira a arma em torno da mão para que ela pare na superfície
+  // do corpo do outro personagem, no chão e nas paredes, em vez de atravessar.
+  constrainBlade(c) {
+    const g = this.game, hand = c.rig.handR, sc = c.rig.o.scale;
+    O.setFromMatrixPosition(hand.matrixWorld);
+    d.set(0, 0, 1).transformDirection(hand.matrixWorld);
+    d0.copy(d);
+    const L = c.rig.tipZ * sc, L0 = c.rig.hiltZ * sc;
+    c.wallContact = false; c.groundContact = false;
+    const L1 = c.lastDir || (c.lastDir = d0.clone());
+    for (const t of [g.player, g.enemy]) {
+      if (!t || t === c || t.dead) continue;
+      // golpe ativo que ainda não acertou este alvo: deixa a lâmina entrar para o acerto ser registrado
+      if (c.hitboxActive && !c.hitSet.has(t)) continue;
+      const R = t.hurt.r * 0.92;
+      cA.set(t.pos.x, t.hurt.y0, t.pos.z); cB.set(t.pos.x, t.hurt.y1, t.pos.z);
+      const inside = (dir) => {
+        h.copy(O).addScaledVector(dir, L0); tp.copy(O).addScaledVector(dir, L);
+        return segSegDist2(h, tp, cA, cB) < R * R;
+      };
+      if (!inside(d)) continue;
+      if (!inside(L1)) {
+        // trava a lâmina no ponto de contato: busca binária entre a direção anterior e a atual
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 7; i++) {
+          const m = (lo + hi) / 2;
+          away.copy(L1).lerp(d, m).normalize();
+          if (inside(away)) hi = m; else lo = m;
+        }
+        d.copy(L1).lerp(d, lo).normalize();
+      } else {
+        // já começou dentro (corpos se aproximaram): empurra para fora em passos pequenos
+        for (let i = 0; i < 30 && inside(d); i++) {
+          const bs = L0 + (L - L0) * segST.s;
+          away.copy(O).addScaledVector(d, bs);
+          away.x -= t.pos.x; away.z -= t.pos.z; away.y = 0;
+          if (away.lengthSq() < 1e-6) away.set(-Math.sin(c.facing), 0, -Math.cos(c.facing));
+          d.addScaledVector(away.normalize(), 0.06).normalize();
+        }
+      }
+    }
+    // chão
+    if (O.y + d.y * L < GROUND) {
+      const dy = clamp((GROUND - O.y) / L, -1, 1), hz = Math.hypot(d.x, d.z) || 1, k = Math.sqrt(1 - dy * dy) / hz;
+      d.set(d.x * k, dy, d.z * k); c.groundContact = true;
+    }
+    // paredes
+    for (const ax of ['x', 'z']) {
+      const tip = O[ax] + d[ax] * L;
+      if (Math.abs(tip) > WALL) {
+        d[ax] = clamp((Math.sign(tip) * WALL - O[ax]) / L, -1, 1);
+        const o = ax === 'x' ? 'z' : 'x', rest = Math.sqrt(Math.max(0, 1 - d[ax] * d[ax]));
+        const m = Math.hypot(d[o], d.y) || 1;
+        d[o] *= rest / m; d.y *= rest / m;
+        c.wallContact = true;
+      }
+    }
+    c.lastDir.copy(d);
+    if (d.distanceToSquared(d0) < 1e-8) return;
+    // aplica a rotação no mundo e converte para o espaço local da mão (filha do peito)
+    qr.setFromUnitVectors(d0, d);
+    c.rig.chest.getWorldQuaternion(qc); qci.copy(qc).invert();
+    hand.quaternion.premultiply(qc).premultiply(qr).premultiply(qci);
+    hand.updateMatrixWorld(true);
+    c.rig.blade(c.bladeA, c.bladeB);
+  }
+
+  // ricochete: arma rebate e o atacante fica exposto
+  bounce(att, at) {
+    const g = this.game;
+    att.startAction('recoil');
+    att.freeze = 5;
+    g.sfx.play('block'); g.shake(0.08);
+    g.fx.burst(at, 0xffd080, 12, 3);
+  }
+
   step() {
     const { player, enemy } = this.game;
     for (const [att, t] of [[player, enemy], [enemy, player]]) {
-      if (!att.stepped || !att.hitboxActive || att.hitSet.has(t) || t.dead) continue;
+      if (!att.stepped || !att.hitboxActive) continue;
+      if (att.wallContact && att.move.bounce) { this.bounce(att, att.bladeB); continue; }
+      if (att.hitSet.has(t) || t.dead) continue;
       if (t.invuln || t.iframes) continue; // i-frames: a hitbox continua viva e pode acertar depois
       if (this.sweep(att, t)) this.resolve(att, t, att.move);
     }
@@ -74,6 +157,7 @@ export class Combat {
         t.startAction(m.heavyBlock ? 'blockHitHeavy' : 'blockHit');
         g.sfx.play('block'); g.shake(m.heavyBlock ? 0.15 : 0.06);
         att.freeze = t.freeze = m.heavyBlock ? 6 : 4;
+        if (m.bounce) { att.startAction('recoil'); att.freeze = 6; } // golpe leve rebate no escudo
       }
       return;
     }

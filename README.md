@@ -55,7 +55,10 @@ Rolar (segurar = correr) / Escudo / Aparar / Lock / 2 Mãos.
 - **Escudo**: bloqueio frontal custa stamina (estabilidade 55%); stamina negativa = guard break.
   Parry com janela curta; golpe pesado de cima do inimigo não pode ser aparado.
 - **Hitboxes**: segmento da lâmina (cabo → ponta) em espaço de mundo, varrido entre o frame anterior e o
-  atual (sem atravessar o alvo), testado contra a cápsula do alvo.
+  atual, testado contra a cápsula do alvo.
+- **Colisão da arma**: depois do acerto a lâmina trava na superfície do corpo (não atravessa); nunca entra
+  no chão nem na parede. Golpes horizontais que batem na parede ou num escudo ricocheteiam e deixam o
+  atacante exposto.
 - **Inimigo**: varredura (com golpe de volta opcional), golpe de cima atrasado, estocada com investida e
   salto com esmagamento para fechar a distância.
 - **Extras**: backstab, ataque de rolagem e de corrida, duas mãos, número de dano acumulado ao lado da

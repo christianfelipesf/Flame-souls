@@ -40,8 +40,8 @@ export class Rig {
     this.spine = new THREE.Group(); this.spine.position.y = 0.08; this.spine.rotation.order = 'YXZ'; this.pelvis.add(this.spine);
     this.chest = new THREE.Group(); this.chest.position.y = 0.22; this.chest.rotation.order = 'YXZ'; this.spine.add(this.chest);
     this.neck = new THREE.Group(); this.neck.position.y = 0.36; this.neck.rotation.order = 'YXZ'; this.chest.add(this.neck);
-    this.shR = new THREE.Vector3(-0.25 * bulk, 0.25, 0);
-    this.shL = new THREE.Vector3(0.25 * bulk, 0.25, 0);
+    this.shR = new THREE.Vector3(-0.215 * bulk, 0.25, 0);
+    this.shL = new THREE.Vector3(0.215 * bulk, 0.25, 0);
     this.ua = 0.3; this.fa = 0.28;
     // segmentos dos braços: grupos cujo -Y aponta para a próxima articulação
     this.uR = new THREE.Group(); this.fR = new THREE.Group();
@@ -50,7 +50,7 @@ export class Rig {
     this.chest.add(this.uR, this.fR, this.uL, this.fL, this.handR, this.handL);
     const mkLeg = (side) => {
       const hip = new THREE.Group(); hip.rotation.order = 'YXZ';
-      hip.position.set(side * 0.11 * bulk, -0.05, 0); this.pelvis.add(hip);
+      hip.position.set(side * 0.1 * bulk, -0.05, 0); this.pelvis.add(hip);
       const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
       const foot = new THREE.Group(); foot.position.y = -0.45; knee.add(foot);
       return { hip, knee, foot };

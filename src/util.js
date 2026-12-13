@@ -40,6 +40,8 @@ export function curve(pts, f) {
 }
 
 // Distância² entre dois segmentos (Ericson, Real-Time Collision Detection).
+// Os parâmetros dos pontos mais próximos ficam em segST.s (seg. 1) e segST.t (seg. 2).
+export const segST = { s: 0, t: 0 };
 export function segSegDist2(p1, q1, p2, q2) {
   const d1x = q1.x - p1.x, d1y = q1.y - p1.y, d1z = q1.z - p1.z;
   const d2x = q2.x - p2.x, d2y = q2.y - p2.y, d2z = q2.z - p2.z;
@@ -49,7 +51,7 @@ export function segSegDist2(p1, q1, p2, q2) {
   const f = d2x * rx + d2y * ry + d2z * rz;
   const EPS = 1e-8;
   let s, t;
-  if (a <= EPS && e <= EPS) return rx * rx + ry * ry + rz * rz;
+  if (a <= EPS && e <= EPS) { segST.s = segST.t = 0; return rx * rx + ry * ry + rz * rz; }
   if (a <= EPS) { s = 0; t = clamp(f / e, 0, 1); }
   else {
     const c = d1x * rx + d1y * ry + d1z * rz;
@@ -63,6 +65,7 @@ export function segSegDist2(p1, q1, p2, q2) {
       else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
     }
   }
+  segST.s = s; segST.t = t;
   const cx = p1.x + d1x * s - (p2.x + d2x * t);
   const cy = p1.y + d1y * s - (p2.y + d2y * t);
   const cz = p1.z + d1z * s - (p2.z + d2z * t);

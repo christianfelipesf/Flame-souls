@@ -8,7 +8,7 @@ const CFG = {
     weapon: { type: 'sword', len: 0.92, width: 0.055, guard: 0.1, cross: 0.2 },
   },
   base: PGUARD, blockPose: PBLOCK, moves: PLAYER_MOVES,
-  radius: 0.38, hurt: { r: 0.3, y0: 0.25, y1: 1.65 },
+  radius: 0.37, hurt: { r: 0.29, y0: 0.25, y1: 1.68 },
   hp: 420, stamina: 100, poise: 26, regen: 46, stability: 0.55, stride: 1,
 };
 

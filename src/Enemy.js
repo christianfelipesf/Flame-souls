@@ -5,11 +5,11 @@ import { DEG, angleDiff } from './util.js';
 
 const CFG = {
   rig: {
-    style: 'hollow', scale: 1.28, bulk: 1.15, shield: false,
+    style: 'hollow', scale: 1.2, bulk: 1.14, shield: false,
     weapon: { type: 'cleaver', len: 1.25, width: 0.2, guard: 0.13, cross: 0.24 },
   },
   base: EGUARD, moves: ENEMY_MOVES,
-  radius: 0.55, hurt: { r: 0.42, y0: 0.3, y1: 2.1 },
+  radius: 0.48, hurt: { r: 0.36, y0: 0.3, y1: 2.0 },
   hp: 1100, stamina: 120, poise: 62, regen: 30, stride: 0.75, stepSfx: 'stepHeavy',
 };
 
