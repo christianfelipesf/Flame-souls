@@ -80,10 +80,19 @@ Rolar (segurar = correr) / Escudo / Aparar / Lock / 2 Mãos.
   estilhaços); contra carne, para e volta. Flechas ricocheteiam nos ossos.
 - **Fogo amigo**: armas, flechas e ondas de choque dos inimigos também ferem outros inimigos (um arqueiro
   pode acertar o esqueleto que está na frente; a varredura do chefe pega quem estiver perto).
-- **Música** (`src/Music.js`): trilhas originais sintetizadas em tempo real — coral com formantes, cordas
-  em ostinato, metais, tímpanos/taikos e reverberação de salão. Uma para cada chefe, vento ambiente no
-  castelo, vinheta de vitória e de morte. Quanto menos vida o jogador tem, mais rápida (até +28%) e épica
-  fica: coral agudo, cordas em semicolcheias, percussão em todo tempo e metais o tempo todo.
+- **Música adaptativa** (`src/Music.js`): trilhas originais sintetizadas em tempo real — coral com formantes,
+  cordas em ostinato, metais, tímpanos/taikos, cravo e reverberação de salão. Três temas: os esqueletos do
+  pátio (Lá frígio, cravo seco e estalos de osso, toca enquanto algum esqueleto luta com você), o cavaleiro
+  e o gigante; mais vento ambiente, vinheta de vitória e de morte. A música **se adapta ao combate**:
+  - a intensidade vem da vida perdida, do chefe ferido, de quantos esqueletos lutam ao mesmo tempo e do
+    "calor" do combate (levar golpe esquenta muito e dá um acento de tímpano; acertar e aparar esquentam um
+    pouco; o calor esfria em alguns segundos);
+  - tudo **transiciona suavemente**: a intensidade segue o alvo aos poucos, nota a nota; o **tom sobe meio
+    tom por compasso** até +5 semitons com a vida baixa (e desce do mesmo jeito ao se curar); o tempo
+    acelera até +28%; as camadas (coral agudo, cordas em semicolcheias, percussão, metais) entram com
+    volume crescente; o timbre das cordas vai abrindo;
+  - a melodia dos metais é **gerada a cada frase** (passeio pelas notas do acorde), então nunca repete igual;
+  - trocar de música é sempre um crossfade de ~3 s.
 - **Sangue**: inimigos de carne sangram — o jato pinta o chão (gotas viram manchas onde caem), o ferido vai
   ficando manchado, a lâmina escurece de sangue a cada acerto e quem bate de perto se suja também. O jogador sangra igual: vinheta vermelha ao ser ferido e, com pouca
   vida, sangue pingando e a borda da tela pulsando.

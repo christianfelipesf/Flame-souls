@@ -130,15 +130,22 @@ function tick() {
   else if (g.bossFight === g.giant && !inGiant) g.bossFight = null;
   // música: cada chefe tem a sua, só durante a luta
   const bfNow = g.bossFight, P0 = g.player;
-  const track = bfNow && !bfNow.dead && !g.player.dead && (bfNow === g.boss ? W.fog.all : bfNow.active) ? (bfNow === g.giant ? 'giant' : 'knight') : null;
+  let track = bfNow && !bfNow.dead && !g.player.dead && (bfNow === g.boss ? W.fog.all : bfNow.active) ? (bfNow === g.giant ? 'giant' : 'knight') : null;
+  // pátio: música dos esqueletos enquanto algum estiver lutando com você
+  const inYard = px > -15.6 && px < 15.6 && pz > -8.6 && pz < 24.6;
+  if (!track && !g.player.dead && inYard && g.enemies.some((e) => e.cfg.brittle && e.active && !e.dead)) track = 'skel';
   if (track !== g.track) {
-    if (!track && g.track && bfNow?.dead) g.music.victory();
+    if (!track && g.track && g.track !== 'skel' && bfNow?.dead) g.music.victory();
     else if (!track && g.player.dead) g.music.death();
     else g.music.play(track);
     g.track = track;
   }
   // quanto menos vida, mais rápida e épica a música (o chefe ferido também acirra um pouco)
-  if (track) g.music.setIntensity(Math.max(1 - P0.hp / P0.maxHp, (1 - bfNow.hp / bfNow.maxHp) * 0.4));
+  if (track) {
+    // base = vida perdida; chefe ferido e quantos esqueletos estão lutando também pesam
+    const fighting = track === 'skel' ? g.enemies.filter((e) => e.cfg.brittle && e.active && !e.dead).length : 0;
+    g.music.setIntensity(Math.max(1 - P0.hp / P0.maxHp, bfNow && track !== 'skel' ? (1 - bfNow.hp / bfNow.maxHp) * 0.4 : 0, Math.min(0.35, (fighting - 1) * 0.1)));
+  }
   // jogador ferido sangra: gotas pingando com a vida baixa
   const P = g.player;
   if (!P.dead && P.hp < P.maxHp * 0.35 && Math.random() < 0.05) {
