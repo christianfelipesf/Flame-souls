@@ -54,11 +54,16 @@ Rolar (segurar = correr) / Escudo / Aparar / Lock / 2 Mãos.
   Hyper armor (pesados e golpes do inimigo) reduz o dano de poise pela metade. Poise volta após ~3 s sem apanhar.
 - **Escudo**: bloqueio frontal custa stamina (estabilidade 55%); stamina negativa = guard break.
   Parry com janela curta; golpe pesado de cima do inimigo não pode ser aparado.
-- **Hitboxes**: segmento da lâmina (cabo → ponta) em espaço de mundo, varrido entre o frame anterior e o
-  atual, testado contra a cápsula do alvo.
-- **Colisão da arma**: depois do acerto a lâmina trava na superfície do corpo (não atravessa); nunca entra
-  no chão nem na parede. Golpes horizontais que batem na parede ou num escudo ricocheteiam e deixam o
-  atacante exposto.
+- **Colisão física da arma** (`Combat.constrainBlade`): a cada frame a lâmina é varrida do ângulo do frame
+  anterior até o atual contra os colisores (corpo do alvo, escudo erguido, as próprias pernas). No primeiro
+  contato ela para exatamente na superfície — esse contato é o próprio acerto, então a espada nunca aparece
+  dentro de ninguém, nem durante o hitstop. Nunca entra no chão nem na parede.
+- **Rebote**: ao acertar corpo ou escudo, a arma volta pelo mesmo arco antes da recuperação (dá para emendar
+  o combo a partir do rebote). Golpes horizontais que batem na parede ou no escudo ricocheteiam e deixam o
+  atacante exposto. Golpes esmagadores do inimigo travam na superfície em vez de voltar.
+- **Escudo como corpo físico**: com a guarda erguida, a lâmina que bate no escudo é bloqueada pela física.
+- **Pano com física**: tabardos e capa (em duas partes articuladas) com mola, gravidade e colisão com quadril,
+  joelhos e pés — nunca atravessam as pernas.
 - **Inimigo**: varredura (com golpe de volta opcional), golpe de cima atrasado, estocada com investida e
   salto com esmagamento para fechar a distância.
 - **Extras**: backstab, ataque de rolagem e de corrida, duas mãos, número de dano acumulado ao lado da

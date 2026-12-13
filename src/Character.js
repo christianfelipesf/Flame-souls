@@ -26,6 +26,7 @@ export class Character {
     this.bladeA = new THREE.Vector3(); this.bladeB = new THREE.Vector3();
     this.prevA = new THREE.Vector3(); this.prevB = new THREE.Vector3();
     this.hitSet = new Set();
+    this.contactPt = new THREE.Vector3();
     this.reset(0, 0, 0);
   }
 
@@ -36,7 +37,7 @@ export class Character {
     this.regenDelay = 0; this.poiseTimer = 0; this.walkPhase = 0; this.blockW = 0;
     this.queued = null; this.pendingDeath = false; this.sprinting = false; this.blocking = false;
     copyPose(this.out, this.base); copyPose(this.from, this.base); this.blendT = 1; this.blendDur = 1;
-    this.stepped = false; this.lastDir = null;
+    this.stepped = false; this.lastDir = null; this.clothSway = 0;
     this.animate();
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
   }
@@ -72,6 +73,17 @@ export class Character {
     }
     this.startBlend(mv.blend !== undefined ? mv.blend : 4);
   }
+  // Rebote: a arma bateu no corpo e volta pelo mesmo arco antes da recuperação.
+  startRebound() {
+    const mv = this.move;
+    const cur = copyPose(makePose(), this.out);
+    const back = sampleKeys(mv.keys, Math.max(0, this.f - (mv.reboundBack || 9)), makePose());
+    const r = this.moves.rebound;
+    r.keys = [[0, cur], [8, back, 'out'], [r.frames, this.base, 'io']];
+    this.reboundFrom = mv.name;
+    this.startAction('rebound');
+    this.startBlend(1);
+  }
   endAction() {
     this.state = 'free'; this.move = null; this.f = 0;
     this.startBlend(8);
@@ -91,7 +103,7 @@ export class Character {
   // ---------------------------------------------------------------- passo de simulação
   step() {
     this.stepped = false;
-    if (this.freeze > 0) { this.freeze--; return; } // hitstop: tudo congela
+    if (this.freeze > 0) { this.freeze--; this.onFrozen(); return; } // hitstop: tudo congela
     this.stepped = true;
     this.control();
     if (this.state === 'action') this.stepAction();
@@ -187,11 +199,12 @@ export class Character {
       lerpPose(this.out, this.from, this.tgt, EASE.io(this.blendT / this.blendDur));
     } else copyPose(this.out, this.tgt);
     const spd = Math.hypot(this.vel.x, this.vel.z);
-    for (const c of this.rig.cloth) if (c.kind === 'cape') c.sway += (Math.min(0.6, spd * 0.1) - c.sway) * 0.08;
     this.rig.apply(this.out);
     this.rig.root.position.copy(this.pos);
     this.rig.root.rotation.y = this.facing;
     this.rig.root.updateMatrixWorld(true);
+    this.clothSway += (Math.min(0.6, spd * 0.1) - this.clothSway) * 0.08;
+    this.rig.updateCloth(this.clothSway);
     this.prevA.copy(this.bladeA); this.prevB.copy(this.bladeB);
     this.rig.blade(this.bladeA, this.bladeB);
     this.game.combat?.constrainBlade(this);
@@ -199,5 +212,6 @@ export class Character {
 
   // subclasses
   control() {}
+  onFrozen() {}
   trackAngle() { return null; }
 }
