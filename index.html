@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Flame Souls — protótipo de combate</title>
 <meta name="description" content="Protótipo de combate corpo a corpo em 3D no navegador: aparar, riposte, backstab e chefes num castelo abandonado no alto da montanha.">
@@ -29,6 +30,10 @@
 <meta name="twitter:description" content="Protótipo de combate corpo a corpo em 3D no navegador: aparar, riposte, backstab e chefes num castelo abandonado no alto da montanha.">
 <meta name="twitter:image" content="https://christianfelipesf.github.io/Flame-souls/assets/icon-512.png">
 <style>
+  #splash{position:fixed;inset:0;z-index:1000;background:#fefefe;display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:1;transition:opacity .45s ease-in}
+  #splash.sai{opacity:0}
+  #splash img{width:min(100vw,177vh);height:auto;max-height:100vh;object-fit:contain;opacity:0;transition:opacity .9s ease-out}
+  #splash.go img{opacity:1}
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #d8cfbf;
     font-family: Georgia, 'Times New Roman', serif; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -105,6 +110,7 @@
 </script>
 </head>
 <body>
+<div id="splash"><img src="img/splash.webp" alt="Logo"></div>
 <div id="app"></div>
 <div id="touchzone"></div>
 
@@ -154,5 +160,14 @@
   <div class="go">clique / toque para começar</div>
 </div>
 <script type="module" src="./index.js"></script>
+<script>
+(function(){var s=document.getElementById("splash");if(!s)return;
+ var f=function(){if(s.parentNode)s.remove()};
+ requestAnimationFrame(function(){requestAnimationFrame(function(){
+   s.classList.add("go");
+   setTimeout(function(){s.classList.add("sai");setTimeout(f,500)},1850)
+ })});
+ setTimeout(f,7000)})()
+</script>
 </body>
 </html>
