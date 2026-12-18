@@ -80,7 +80,15 @@ export class Ragdoll {
     }
     // quando para, dorme
     this.t++;
-    if (motion < 1e-7 && this.t > 30) { if (++this.still > 40) this.asleep = true; } else this.still = 0;
+    // um corpo mole não fica de joelhos: se parou com a cabeça alta (equilíbrio instável das partículas,
+    // atrito do chão), dá um empurrão para tombar até a cabeça chegar perto do chão
+    const sc = this.ch.rig.o.scale, high = P[HEAD].y > 0.3 * sc || P[CHE].y > 0.25 * sc;
+    if (high && this.t > 20 && this.t % 6 === 0 && motion < 4e-5) {
+      const a = this.t * 2.399 + P[PEL].x * 7.1, k = 0.004 * sc;
+      for (const i of [HEAD, CHE, SR, SL]) { O[i].x -= Math.cos(a) * k; O[i].z -= Math.sin(a) * k; }
+    }
+    if (!high && motion < 1e-7 && this.t > 30) { if (++this.still > 40) this.asleep = true; } else this.still = 0;
+    if (this.t > 420) this.asleep = true; // segurança: nunca simula para sempre
   }
 
   // aplica as partículas nos ossos do modelo

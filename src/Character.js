@@ -187,8 +187,8 @@ export class Character {
     dst.hRz = dst.hRz * (1 - w * 0.5) - sn * A * 0.45 * side;
     dst.hLz = dst.hLz * (1 - w * 0.5) + sn * A * 0.45 * side;
     // joelho dobra (perna sai do chão) quando a perna balança PARA FRENTE; antes estava invertido e parecia andar de ré
-    dst.kR = dst.kR * (1 - w) + Math.max(0, cs) * A * 1.5 + 6 * w;
-    dst.kL = dst.kL * (1 - w) + Math.max(0, -cs) * A * 1.5 + 6 * w;
+    dst.kR = dst.kR * (1 - w) + Math.min(50, Math.max(0, cs) * A * 1.25) + 6 * w;
+    dst.kL = dst.kL * (1 - w) + Math.min(50, Math.max(0, -cs) * A * 1.25) + 6 * w;
     dst.pY += -Math.abs(sn) * 0.035 * w - 0.02 * w;
     dst.pYaw *= (1 - w * 0.6);
     dst.chY = dst.chY * (1 - w * 0.5) + sn * 6 * w;
