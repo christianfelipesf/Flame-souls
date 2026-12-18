@@ -58,6 +58,18 @@ Os inimigos desviam do fogo.
 - **Tranco procedural**: em vida, cada golpe faz o tronco e a cabeça cederem na direção do impacto e voltarem
   com mola, por cima da animação.
 
+## Efeitos de combate
+
+- **Faíscas** de metal (com gravidade e quique no chão) em bloqueios, aparos, choques de espadas e golpes na pedra.
+- **Clarões** de impacto, **rastro da lâmina** durante a janela ativa do golpe, **poeira** em rolamentos, corrida,
+  passos do gigante e golpes no chão, **estilhaços de osso** nos esqueletos, e **essência** subindo de quem morre.
+- **Soco de zoom** (FOV) em aparos, golpes pesados e pancadas no chão.
+
+## Câmera
+
+Estilo Dark Souls: atrás do personagem, mais próxima (4,1 m), com FOV que abre ao correr; no lock-on ela
+fica atrás de você olhando para o alvo e se afasta/sobe um pouco conforme a distância.
+
 ## Pausa
 
 - Trocar de aba, clicar fora da janela ou apertar Esc pausa o jogo (tela "PAUSADO"); um clique (ou toque no

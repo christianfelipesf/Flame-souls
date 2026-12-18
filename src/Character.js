@@ -75,6 +75,7 @@ export class Character {
       this.stamina = Math.max(0, this.stamina - mv.stamina * (this.staminaMul || 1));
       this.regenDelay = this.stamina <= 0 ? 80 : 32; // exausto: espera maior para regenerar
     }
+    if (name === 'roll' || name === 'rollAttack') this.game.fx?.dust(this.pos, 8, 0.9);
     this.startBlend(mv.blend !== undefined ? mv.blend : 4);
   }
   // Rebote: a arma bateu no corpo e volta pelo mesmo arco antes da recuperação.
@@ -173,6 +174,7 @@ export class Character {
     this.walkPhase += DT * (3.2 + s * 1.55) * w;
     if (w > 0.5 && Math.floor(this.walkPhase / Math.PI) !== before) {
       this.game.sfx.play(this.cfg.stepSfx || 'step');
+      if (this.sprinting || this.cfg.stepShake) this.game.fx?.dust(this.pos, this.cfg.stepShake ? 5 : 2, this.cfg.stepShake ? 1 : 0.5);
       // passos pesados fazem o chão tremer perto do jogador
       if (this.cfg.stepShake && this.game.player && this.distTo(this.game.player) < 9) this.game.shake(this.cfg.stepShake * (1 - this.distTo(this.game.player) / 9));
     }
@@ -184,8 +186,9 @@ export class Character {
     dst.hLx = dst.hLx * (1 - w) + sn * A * fwd;
     dst.hRz = dst.hRz * (1 - w * 0.5) - sn * A * 0.45 * side;
     dst.hLz = dst.hLz * (1 - w * 0.5) + sn * A * 0.45 * side;
-    dst.kR = dst.kR * (1 - w) + Math.max(0, -cs) * A * 1.5 + 6 * w;
-    dst.kL = dst.kL * (1 - w) + Math.max(0, cs) * A * 1.5 + 6 * w;
+    // joelho dobra (perna sai do chão) quando a perna balança PARA FRENTE; antes estava invertido e parecia andar de ré
+    dst.kR = dst.kR * (1 - w) + Math.max(0, cs) * A * 1.5 + 6 * w;
+    dst.kL = dst.kL * (1 - w) + Math.max(0, -cs) * A * 1.5 + 6 * w;
     dst.pY += -Math.abs(sn) * 0.035 * w - 0.02 * w;
     dst.pYaw *= (1 - w * 0.6);
     dst.chY = dst.chY * (1 - w * 0.5) + sn * 6 * w;

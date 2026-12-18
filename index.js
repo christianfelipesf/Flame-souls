@@ -215,6 +215,8 @@ function tick() {
   for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) separate(C[i], C[j]);
   for (const c of C) W.collideCircle(c.pos, c.radius, !!c.isEnemy);
   g.combat.step();
+  // rastro da lâmina durante a janela ativa do golpe
+  for (const c of C) if (c.stepped && c.hitboxActive && c.rig.root.visible) g.fx.trail(c, c === g.player ? 0xdfe8ff : c.cfg.brittle ? 0xd8cfb4 : 0xffa070);
   g.fx.step();
 
   const pz = g.player.pos.z, px = g.player.pos.x;

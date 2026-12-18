@@ -7,6 +7,7 @@
 // - Flechas são projéteis com gravidade que batem em escudo, ossos, mundo e ficam cravadas.
 import * as THREE from 'three';
 import { segSegDist2, segST, angleDiff, DEG, DT, clamp } from './util.js';
+const _dir = new THREE.Vector3();
 import { arrowMesh, stainRig } from './Models.js';
 
 const hitPt = new THREE.Vector3(), sprayDir = new THREE.Vector3();
@@ -194,7 +195,7 @@ export class Combat {
     att.startAction('recoil');
     att.freeze = 5;
     g.sfx.play('block'); g.shake(0.08);
-    g.fx.burst(at, 0xffd080, 12, 3);
+    g.fx.burst(at, 0xffd080, 12, 3); g.fx.sparks(at, null, 22, 6); g.fx.flash(at, 0xffc870, 0.9); g.fx.dust(_v.set(at.x, 0, at.z), 5, 0.6);
   }
 
   step() {
@@ -203,7 +204,7 @@ export class Combat {
       if (att.wallContact && att.move.bounce) { this.bounce(att, att.bladeB); continue; }
       if (att.wallContact && att.move.rebound) { // golpe pesado na pedra: faíscas e a arma volta
         const g = this.game;
-        g.fx.burst(att.bladeB, 0xffd080, 10, 3); g.sfx.play('block'); g.shake(0.1);
+        g.fx.burst(att.bladeB, 0xffd080, 10, 3); g.fx.sparks(att.bladeB, null, 24, 6); g.fx.flash(att.bladeB, 0xffc870, 1); g.sfx.play('block'); g.shake(0.1);
         att.freeze = 6; att.startRebound(); continue;
       }
       const t = att.contact;
@@ -261,6 +262,7 @@ export class Combat {
       t.f = Math.max(t.f, 24);
       att.freeze = t.freeze = 8;
       g.sfx.play('parry'); if (t === g.player) g.music?.hit('parry'); g.fx.burst(t.rig.shieldCenter(hitPt), 0xffe2a0, 14, 4);
+      { const sc = t.rig.shieldCenter(hitPt), d = _dir.set(t.pos.x - att.pos.x, 0.2, t.pos.z - att.pos.z).normalize(); g.fx.sparks(sc, d, 46, 8); g.fx.flash(sc, 0xfff4d0, 2.2); g.fx.ring(t.pos, 2.2); g.cam.kick?.(2.5); }
       g.shake(0.12); g.ui.flash('APARADO');
       return 'parry';
     }
@@ -270,6 +272,7 @@ export class Combat {
       const cost = m.stDmg * (1 - t.stability);
       t.stamina -= cost; t.regenDelay = 40;
       g.fx.burst(t.rig.shieldCenter(hitPt), 0xffc860, 10, 3);
+      { const sc = t.rig.shieldCenter(hitPt), d = _dir.set(t.pos.x - att.pos.x, 0.1, t.pos.z - att.pos.z).normalize(); g.fx.sparks(sc, d, m.heavyBlock ? 30 : 18, 6); g.fx.flash(sc, 0xffc870, m.heavyBlock ? 1.5 : 1); }
       if (t.stamina < 0) {
         t.stamina = 0; t.regenDelay = 80;
         t.facing = t.angleTo(att);
@@ -306,11 +309,13 @@ export class Combat {
       t.freeze = 4; if (!ranged) att.freeze = 2;
       g.fx.burst(hitPt, 0xd8cfb4, 18, 3.5);
       g.fx.burst(hitPt, 0x8a8170, 8, 1.5);
+      g.fx.sparks(hitPt, null, 10, 3, false); g.fx.dust(_v.set(hitPt.x, 0, hitPt.z), 6, 0.5, 0xb8b09a); g.fx.flash(hitPt, 0xe8e0c8, 0.8);
       g.sfx.play('bone');
     } else {
       t.freeze = m.hitstop || 5; if (!ranged) att.freeze = t.freeze;
       this.bleed(att, t, hitPt, Math.min(1, dmg / 120), ranged);
       g.sfx.play(pd >= 60 ? 'hitHeavy' : 'hit');
+      { const d = _dir.set(t.pos.x - att.pos.x, 0.15, t.pos.z - att.pos.z).normalize(), big = pd >= 60; g.fx.flash(hitPt, big ? 0xff7a50 : 0xffb090, big ? 1.5 : 0.9); if (t.cfg.armor !== undefined && t.cfg.armor < 1 || t.cfg.tough) g.fx.sparks(hitPt, d, big ? 22 : 12, 5); if (big) g.cam.kick?.(1.6); }
     }
     g.shake(m.shake || 0.05);
     if (!ranged && !brittle) {
@@ -325,7 +330,7 @@ export class Combat {
     t.flinchT = 1; t.flinchK = Math.min(1, 0.35 + pd / 90);
     const kick = 1.6 + 3 * Math.min(1, pd / 110);
     t.lastHit = new THREE.Vector3(kx / kl * kick, 0.8 + kick * 0.25, kz / kl * kick);
-    if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); g.onKill?.(t, att); return 'kill'; }
+    if (t.hp <= 0) { t.facing = t.angleTo(att); t.die(); g.sfx.play('death'); g.fx.souls(t.pos, 30, t.rig.o.scale); g.onKill?.(t, att); return 'kill'; }
     if (t.poise <= 0) {
       t.poise = t.maxPoise;
       t.facing = t.angleTo(att);
@@ -409,13 +414,14 @@ export class Combat {
       if (e.cfg.brittle) { g.fx.burst(hitPt, 0xd8cfb4, 26, 4); g.sfx.play('bone'); }
       else { this.bleed(ch, e, hitPt, 1, false); stainRig(ch.rig, 0.06, 0.3); g.fx.decal(e.pos.x, e.pos.z, 1.1); g.sfx.play('hitHeavy'); }
       g.shake(0.25);
-      if (e.hp <= 0) { const fx = Math.sin(ch.facing), fz = Math.cos(ch.facing); e.lastHit = new THREE.Vector3(fx * 1.5, 0.6, fz * 1.5); e.die(); g.sfx.play('death'); g.onKill?.(e, ch); }
+      if (e.hp <= 0) { const fx = Math.sin(ch.facing), fz = Math.cos(ch.facing); e.lastHit = new THREE.Vector3(fx * 1.5, 0.6, fz * 1.5); e.die(); g.sfx.play('death'); g.fx.souls(e.pos, 30, e.rig.o.scale); g.onKill?.(e, ch); }
     } else if (type === 'slamImpact' || type === 'stomp') {
       const sh = ev?.shock || ch.cfg.shock, big = !!sh;
       g.shake(big ? 0.4 : 0.22); g.sfx.play('slam');
       if (type === 'stomp') ch.rig.legR.foot.getWorldPosition(hitPt); else hitPt.copy(ch.bladeB);
       hitPt.y = 0.05;
       g.fx.burst(hitPt, 0x6b6156, big ? 30 : 16, big ? 5 : 3);
+      g.fx.dust(_v.set(hitPt.x, 0, hitPt.z), big ? 22 : 12, big ? 2 : 1.2); g.fx.sparks(hitPt, null, big ? 26 : 14, 5); g.fx.flash(hitPt, 0xffd9a0, big ? 2.4 : 1.5); if (big) g.cam.kick?.(3);
       if (ev?.fire) { g.world.addFire(hitPt.x, hitPt.z, ev.fire, 330); g.sfx.play('ignite'); } // o chão fica em chamas
       if (big) {
         g.fx.ring(hitPt, sh.r);
@@ -444,7 +450,7 @@ export class Combat {
         const a = ch.angleTo(t); t.vel.x += Math.sin(a) * 7; t.vel.z += Math.cos(a) * 7;
       }
       g.sfx.play('hitHeavy');
-    } else if (type === 'clang') { g.sfx.play('clang'); ch.rig.blade2?.(_s0, _s1); g.fx.burst(ch.bladeB, 0xffd080, 10, 2.5); }
+    } else if (type === 'clang') { g.sfx.play('clang'); ch.rig.blade2?.(_s0, _s1); g.fx.burst(ch.bladeB, 0xffd080, 10, 2.5); g.fx.sparks(ch.bladeB, null, 20, 6); g.fx.flash(ch.bladeB, 0xffe0a0, 1.1); }
     else if (type === 'arrow') ch.shoot?.();
   }
 }
